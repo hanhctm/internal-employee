@@ -6,6 +6,15 @@ import { db } from '../src/server/db'
 import { encrypt, hmac, last4 } from '../src/server/crypto'
 import { defaultRuleSet } from '../src/server/rules/rule-set'
 import { addDaysKey, addMonthsKey, dbDate, dbTime, eachDayKey, instantAt, isoWeekday, todayKey } from '../src/lib/time'
+
+/** CCCD hết hạn ở mốc 25/40/60 tuổi; chọn mốc kế tiếp sau hôm nay (60+ thì không hết hạn → +15 năm). */
+function nextCccdMilestone(dob: string, today: string): string {
+  for (const age of [25, 40, 60]) {
+    const d = addMonthsKey(dob, age * 12)
+    if (d > today) return d
+  }
+  return addMonthsKey(today, 15 * 12)
+}
 import { createLogin } from './seed-lib'
 
 export const TEST_PASSWORD = 'Matkhau123'
@@ -115,10 +124,11 @@ export async function seedTestData(defaultShiftId: string) {
         emergencyContactName: n % 3 === 0 ? 'Người thân' : null,
         emergencyContactPhone: n % 3 === 0 ? `08${String(20000000 + n * 7654321).slice(-8)}` : null,
         hireDate: dbDate(hire),
-        socialInsuranceNo: `79${String(10000000 + n * 31337).slice(-8)}`,
+        // nv23 thiếu mã BHXH, nv24 chưa khai báo CCCD (thử “hồ sơ thiếu”, /welcome)
+        socialInsuranceNo: s.login === 'nv23' ? null : `79${String(10000000 + n * 31337).slice(-8)}`,
         healthFacility: 'Bệnh viện Quận 1',
-        profileReviewedAt: n % 4 === 0 ? null : new Date(),
-        identity: {
+        profileReviewedAt: n % 4 === 0 || s.login === 'nv24' ? null : new Date(),
+        identity: s.login === 'nv24' ? undefined : {
           create: {
             cccdEnc: encrypt(cccd),
             cccdHash: hmac(cccd),
@@ -126,10 +136,10 @@ export async function seedTestData(defaultShiftId: string) {
             cccdIssueDate: dbDate('2021-07-01'),
             cccdIssuePlace: 'Cục Cảnh sát quản lý hành chính về trật tự xã hội',
             // nv10: CCCD sắp hết hạn để thử cảnh báo
-            cccdExpiryDate: s.login === 'nv10' ? dbDate(addDaysKey(today, 40)) : dbDate(addMonthsKey(s.dob, 25 * 12)),
+            cccdExpiryDate: s.login === 'nv10' ? dbDate(addDaysKey(today, 40)) : dbDate(nextCccdMilestone(s.dob, today)),
             permanentAddressLine: `${10 + n} Nguyễn Văn Cừ`,
             permanentWard: 'Phường Chợ Quán',
-            permanentProvince: 'TP. Hồ Chí Minh',
+            permanentProvince: 'Thành phố Hồ Chí Minh',
           },
         },
       },

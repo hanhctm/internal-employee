@@ -139,7 +139,7 @@ export async function employeesWithoutAccount(actor: Actor) {
   })
 }
 
-export async function createUser(actor: Actor, input: CreateUserInput): Promise<string> {
+export async function createUser(actor: Actor, input: CreateUserInput, opts: { sendMail?: boolean } = {}): Promise<string> {
   assertRole(actor, 'ADMIN', 'HR')
   // HR chỉ được tạo tài khoản EMPLOYEE (gắn nhân viên, không vai trò bổ sung)
   if (!hasRole(actor, 'ADMIN') && (input.roles.length > 0 || !input.employeeId)) throw new ForbiddenError('Cán bộ Nhân sự chỉ tạo được tài khoản nhân viên.')
@@ -161,7 +161,8 @@ export async function createUser(actor: Actor, input: CreateUserInput): Promise<
     },
   })
   await audit(actor, 'user.create', { type: 'user', id }, { after: { email: input.email, employeeId: input.employeeId ?? null, roles: input.roles } })
-  await sendActivation(id, null)
+  // Nhập hàng loạt có thể tạo tài khoản trước, gửi mail kích hoạt sau (“Gửi lại mail kích hoạt”)
+  if (opts.sendMail !== false) await sendActivation(id, null)
   return id
 }
 

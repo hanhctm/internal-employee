@@ -24,3 +24,13 @@ Bản này được xây dựng tự động một mạch. Mỗi điểm phải 
 | 17 | 4 | Kết nối Prisma đặt `TimeZone=UTC` cho phiên CSDL (`src/server/db.ts`) | `@prisma/adapter-pg` gửi timestamp dạng chuỗi không có múi giờ. Nếu CSDL đặt múi giờ khác UTC, thời điểm lưu vào bị lệch 7 giờ. Hiển thị theo giờ Việt Nam do `src/lib/time.ts` xử lý. |
 | 18 | 4 | File mã hóa (CCCD) lưu đuôi `.bin`, quyền 0600. Mỗi lần tải qua `/api/files/[id]` đều ghi audit `pii.file_download` | Không để lộ loại file trên đĩa. Kiểm soát truy cập đặt trong `canReadFile`. |
 | 19 | 4 | Các route trong Site map chưa làm có trang khung (tiêu đề, breadcrumb, kiểm tra vai trò); thêm `/help` | Plan Phase 4 yêu cầu điều hướng đầy đủ. Các phase sau thay bằng màn hình thật. |
+| 20 | 5 | Tỉnh/thành dùng danh mục 34 đơn vị sau sáp nhập 2025 (`src/lib/provinces.ts`); phường/xã nhập tự do | Tài liệu không có danh mục phường/xã. Danh mục cấp xã thay đổi nhiều sau sáp nhập. |
+| 21 | 5 | Màn `/welcome`: khối liên hệ bắt buộc số điện thoại và email cá nhân; CCCD và địa chỉ thường trú gửi qua đề nghị thay đổi | App Flow chỉ ghi “kiểm tra thông tin”. Thông tin liên hệ nhân viên tự sửa được, còn CCCD cần HR duyệt. |
+| 22 | 5 | HR không sửa trực tiếp hồ sơ của chính mình (`canEdit = HR && !self`); HR cũng gửi đề nghị như nhân viên và người HR khác duyệt | Tránh tự duyệt dữ liệu của chính mình, giống quy tắc không tự duyệt đề nghị. |
+| 23 | 5 | Minh chứng của đề nghị CCCD lưu loại file `cccd` (mã hóa, cần PII_VIEW mới xem). Khi duyệt, file 1 là ảnh mặt trước, file 2 là ảnh mặt sau | Ảnh CCCD là dữ liệu nhạy cảm như số CCCD. |
+| 24 | 5 | Số thẻ Đảng chỉ hiển thị dạng `****1234`; mọi thay đổi Đảng ghi audit với `entity_type = 'employee_party'` và chỉ người có PARTY_VIEW thấy trong Lịch sử | Lịch sử hồ sơ không được để lộ thông tin Đảng cho người không có quyền. |
+| 25 | 5 | Nhập nhân viên từ Excel tạo luôn tài khoản; tùy chọn “Gửi email kích hoạt” (mặc định bật). Tối đa 2.000 dòng mỗi file | PRD yêu cầu tạo tài khoản khi thêm nhân viên. Khi nhập thử nghiệm có thể tắt email. |
+| 26 | 5 | Kiểm thử tích hợp (`npm run test:int`) chạy trên CSDL riêng ở cổng 5433 (`docker-compose.test.yml`), reset trước mỗi lần chạy | Không đụng dữ liệu dev. |
+| 27 | 5 | Đánh dấu nghỉ việc: bỏ vai trò quản lý đơn vị nếu đang giữ, khóa tài khoản, xóa phiên đăng nhập | Tránh đơn vị có người quản lý đã nghỉ. |
+| 28 | 5 | Sơ đồ tổ chức chỉ có một đơn vị gốc; ngừng hoạt động đơn vị khi còn nhân viên hoặc đơn vị con đang hoạt động thì bị chặn | Phạm vi quản lý dựa trên cây đơn vị; nhiều gốc làm phạm vi LEADER không rõ ràng. |
+| 29 | 5 | Đề nghị đã xử lý chỉ hiển thị giá trị đề nghị; giá trị trước/sau xem ở tab Lịch sử | Bảng `profile_change_requests` không lưu ảnh chụp giá trị cũ; audit log đã có `before`/`after`. |

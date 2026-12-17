@@ -25,7 +25,7 @@ export function Alert({
   return (
     <div role="status" className={cn('flex gap-3 rounded-md px-4 py-3 text-sm', cls, className)}>
       <Icon className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-      <div className="space-y-1">
+      <div className="min-w-0 flex-1 space-y-1">
         {title ? <p className="font-medium">{title}</p> : null}
         {children ? <div>{children}</div> : null}
       </div>

@@ -21,7 +21,8 @@
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "db:seed:test": "tsx --env-file-if-exists=.env prisma/seed.ts --test",
     "db:reset": "tsx scripts/db-reset.ts",
-    "build:worker": "node scripts/build-worker.mjs"
+    "build:worker": "node scripts/build-worker.mjs",
+    "test:int": "vitest run --config vitest.int.config.mts"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",
