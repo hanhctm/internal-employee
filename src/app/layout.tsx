@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { Providers } from '@/components/providers'
 import './globals.css'
 
 const beVietnam = Be_Vietnam_Pro({
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="vi" className={`${beVietnam.variable} ${jetbrains.variable}`}>
       <body>
         <NuqsAdapter>
-          <TooltipProvider>{children}</TooltipProvider>
+          <Providers>
+            <TooltipProvider>{children}</TooltipProvider>
+          </Providers>
         </NuqsAdapter>
         <Toaster />
       </body>

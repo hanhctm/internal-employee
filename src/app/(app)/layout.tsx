@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/layout/sidebar'
 import { TopBar } from '@/components/layout/topbar'
 import { visibleNavKeys } from '@/components/layout/nav'
 import { inboxCount } from '@/server/services/inbox'
+import { NotificationBell } from '@/components/layout/notification-bell'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const actor = await getActor()
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh bg-background">
       {forceMode ? null : <Sidebar keys={keys} counts={counts} />}
       <div className={forceMode ? '' : 'lg:pl-[248px]'}>
-        <TopBar user={user} keys={keys} counts={counts} forceMode={forceMode} />
+        <TopBar user={user} keys={keys} counts={counts} forceMode={forceMode} bell={<NotificationBell />} />
         <main id="main" className="mx-auto w-full max-w-[1440px] p-4 md:p-6">
           {children}
         </main>

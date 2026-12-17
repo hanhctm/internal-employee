@@ -3,7 +3,13 @@ import type { TemplateCode } from './catalog'
 import { renderEmail } from './render'
 import { emailFrom, getTransport } from './transport'
 
-export const MAX_EMAIL_ATTEMPTS = 3
+/** 1 lần gửi + 3 lần thử lại (sau 1, 5, 30 phút), sau đó FAILED (Tech Stack 8.1). */
+export const MAX_EMAIL_ATTEMPTS = 4
+/** Độ trễ giữa các lần thử lại (giây). EMAIL_RETRY_DELAYS="5,5,5" chỉ dùng khi kiểm thử. */
+export const RETRY_DELAYS_SECONDS = (process.env.EMAIL_RETRY_DELAYS || '60,300,1800')
+  .split(',')
+  .map((v) => Number(v.trim()))
+  .filter((n) => Number.isFinite(n) && n > 0)
 
 export type EnqueueEmailInput = {
   template: TemplateCode
@@ -14,14 +20,6 @@ export type EnqueueEmailInput = {
   dedupeKey: string
   /** Mail chỉ mang tính thông tin: bỏ qua người đã tắt (users.email_opt_out). */
   optional?: boolean
-}
-
-type Dispatcher = (outboxId: string) => Promise<void>
-let dispatcher: Dispatcher | null = null
-
-/** Web/worker đăng ký cách đẩy job send-email (pg-boss). Chưa đăng ký → gửi ngay trong tiến trình hiện tại. */
-export function setEmailDispatcher(fn: Dispatcher) {
-  dispatcher = fn
 }
 
 /**
@@ -46,19 +44,24 @@ export async function enqueueEmail(input: EnqueueEmailInput): Promise<string | n
   return id
 }
 
-async function dispatch(id: string) {
-  if (dispatcher) {
-    await dispatcher(id)
-    return
+/** Đẩy job send-email. Nếu hàng đợi không dùng được (script, test) thì gửi ngay; lỗi gửi không làm hỏng nghiệp vụ. */
+export async function dispatchEmail(id: string, startAfterSeconds?: number) {
+  try {
+    const { sendJob, QUEUES } = await import('@/server/jobs')
+    await sendJob(QUEUES.sendEmail, { id }, startAfterSeconds ? { startAfter: startAfterSeconds } : {})
+  } catch {
+    await sendOutboxEmail(id).catch(() => undefined)
   }
-  // Không có hàng đợi (script, test): gửi ngay, lỗi không làm hỏng nghiệp vụ.
-  await sendOutboxEmail(id).catch(() => undefined)
 }
 
-/** Gửi một dòng outbox. Ném lỗi khi SMTP lỗi để pg-boss retry; sau MAX_EMAIL_ATTEMPTS lần → FAILED. */
+async function dispatch(id: string) {
+  await dispatchEmail(id)
+}
+
+/** Gửi một dòng outbox. Ném lỗi khi SMTP lỗi; worker lên lịch thử lại, sau MAX_EMAIL_ATTEMPTS lần → FAILED. */
 export async function sendOutboxEmail(id: string): Promise<'SENT' | 'SKIPPED'> {
   const row = await db.emailOutbox.findUnique({ where: { id }, include: { template: true } })
-  if (!row || row.status === 'SENT') return 'SKIPPED'
+  if (!row || row.status !== 'PENDING') return 'SKIPPED'
   const { subject, html, text } = await renderEmail(
     row.templateCode as TemplateCode,
     { subject: row.template.subject, intro: row.template.intro },
