@@ -11,6 +11,11 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Script CLI (seed, reset, worker) được in ra console
+    files: ['prisma/**', 'scripts/**', 'src/worker/**'],
+    rules: { 'no-console': 'off' },
+  },
+  {
     files: ['src/app/**', 'src/components/**'],
     rules: {
       'no-restricted-imports': [

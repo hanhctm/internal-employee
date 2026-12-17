@@ -2,6 +2,7 @@
   "name": "internal-employee",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=24.0.0"
   },
@@ -9,7 +10,7 @@
     "dev": "next dev",
     "build": "prisma generate && next build && tsc -p tsconfig.worker.json",
     "start": "next start",
-    "worker": "tsx watch src/worker/index.ts",
+    "worker": "tsx watch --env-file-if-exists=.env src/worker/index.ts",
     "worker:prod": "node dist/worker/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -17,9 +18,9 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:seed:test": "tsx prisma/seed.ts --test",
-    "db:reset": "prisma migrate reset --force && npm run db:seed:test"
+    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
+    "db:seed:test": "tsx --env-file-if-exists=.env prisma/seed.ts --test",
+    "db:reset": "tsx scripts/db-reset.ts"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",

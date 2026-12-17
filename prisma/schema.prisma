@@ -1,0 +1,1055 @@
+// Internal Employee — Prisma schema
+// Nguồn sự thật là DDL trong tài liệu Backend Schema; schema này viết tương đương.
+// Phần Prisma không diễn tả được (partial unique, CHECK, trigger, generated column, exclusion)
+// nằm trong các migration SQL ở prisma/migrations.
+// Cột generated (search_text, counts_toward_threshold, planned_minutes) khai báo optional
+// để Prisma không bao giờ ghi vào chúng.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Enum ─────────────
+
+enum AppRole {
+  EMPLOYEE
+  MANAGER
+  HR
+  LEADER
+  ADMIN
+
+  @@map("app_role")
+}
+
+enum AppPermission {
+  PII_VIEW
+  PARTY_VIEW
+  UNION_OFFICER
+
+  @@map("app_permission")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+
+  @@map("gender")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  LEFT
+
+  @@map("employee_status")
+}
+
+enum ChangeGroup {
+  IDENTITY
+  PERMANENT_ADDRESS
+  DEPENDENT_ADD
+  DEPENDENT_UPDATE
+  DEPENDENT_REMOVE
+
+  @@map("change_group")
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("request_status")
+}
+
+enum MembershipStatus {
+  ACTIVE
+  TRANSFERRED
+  GRADUATED
+  ENDED
+
+  @@map("membership_status")
+}
+
+enum PassportType {
+  ORDINARY
+  OFFICIAL
+  DIPLOMATIC
+
+  @@map("passport_type")
+}
+
+enum TripStatus {
+  PLANNED
+  ONGOING
+  RETURNED
+  REPORTED
+  CANCELLED
+
+  @@map("trip_status")
+}
+
+enum AwardCycle {
+  YEAR
+  HALF_YEAR
+  ADHOC
+
+  @@map("award_cycle")
+}
+
+enum AwardTarget {
+  INDIVIDUAL
+  FAMILY
+
+  @@map("award_target")
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+
+  @@map("period_status")
+}
+
+enum Grade {
+  A
+  B
+  C
+
+  @@map("grade")
+}
+
+enum HolidayKind {
+  HOLIDAY
+  COMPENSATORY_OFF
+  COMPENSATORY_WORKDAY
+
+  @@map("holiday_kind")
+}
+
+enum DayPart {
+  FULL
+  AM
+  PM
+
+  @@map("day_part")
+}
+
+enum ImportStatus {
+  QUEUED
+  PROCESSING
+  DONE
+  FAILED
+
+  @@map("import_status")
+}
+
+enum DayType {
+  WORKDAY
+  WEEKEND
+  HOLIDAY
+  LEAVE
+  HALF_LEAVE
+  TRIP
+  MAKEUP
+
+  @@map("day_type")
+}
+
+enum LateStatus {
+  PENDING
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  MAKEUP_PENDING
+  MADE_UP
+  CANCELLED
+
+  @@map("late_status")
+}
+
+enum Decision {
+  ACCEPTED
+  REJECTED
+
+  @@map("decision")
+}
+
+enum MakeupStatus {
+  PENDING
+  NEEDS_INFO
+  APPROVED
+  REJECTED
+  COMPLETED
+  SHORTFALL
+  FAILED
+  CANCELLED
+
+  @@map("makeup_status")
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+
+  @@map("outbox_status")
+}
+
+// ───────────── 2.1 Tài khoản (better-auth) ─────────────
+
+model User {
+  id                 String    @id
+  name               String
+  email              String    @unique
+  emailVerified      Boolean   @default(false) @map("email_verified")
+  image              String?
+  employeeId         String?   @unique @map("employee_id") @db.Uuid
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
+  emailOptOut        Boolean   @default(false) @map("email_opt_out")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  employee      Employee?        @relation(fields: [employeeId], references: [id])
+  sessions      Session[]
+  accounts      Account[]
+  roles         UserRole[]
+  permissions   UserPermission[] @relation("permUser")
+  grantedPerms  UserPermission[] @relation("permGrantedBy")
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  token     String   @unique
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model UserRole {
+  userId    String   @map("user_id")
+  role      AppRole
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model UserPermission {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String             @map("user_id")
+  permission     AppPermission
+  organizationId String?            @map("organization_id") @db.Uuid
+  grantedBy      String             @map("granted_by")
+  reason         String
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  user           User               @relation("permUser", fields: [userId], references: [id], onDelete: Cascade)
+  granter        User               @relation("permGrantedBy", fields: [grantedBy], references: [id])
+  organization   UnionOrganization? @relation(fields: [organizationId], references: [id])
+
+  @@map("user_permissions")
+}
+
+// ───────────── 2.2 Tổ chức ─────────────
+
+model OrgUnit {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String    @unique
+  name              String
+  parentId          String?   @map("parent_id") @db.Uuid
+  managerEmployeeId String?   @map("manager_employee_id") @db.Uuid
+  path              String    @default("")
+  sortOrder         Int       @default(0) @map("sort_order")
+  isActive          Boolean   @default(true) @map("is_active")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  parent            OrgUnit?  @relation("orgTree", fields: [parentId], references: [id])
+  children          OrgUnit[] @relation("orgTree")
+  manager           Employee? @relation("orgManager", fields: [managerEmployeeId], references: [id])
+  employees         Employee[] @relation("orgEmployees")
+  shiftAssignments  ShiftAssignment[]
+  monthlyRatings    MonthlyRating[]
+
+  @@map("org_units")
+}
+
+// ───────────── 2.3 M1 Hồ sơ ─────────────
+
+model Employee {
+  id                    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                  String         @unique
+  attendanceCode        String?        @unique @map("attendance_code")
+  fullName              String         @map("full_name")
+  dob                   DateTime       @db.Date
+  gender                Gender
+  orgUnitId             String         @map("org_unit_id") @db.Uuid
+  position              String
+  phone                 String
+  phoneSecondary        String?        @map("phone_secondary")
+  emailWork             String         @unique @map("email_work")
+  emailPersonal         String?        @map("email_personal")
+  emergencyContactName  String?        @map("emergency_contact_name")
+  emergencyContactPhone String?        @map("emergency_contact_phone")
+  hireDate              DateTime       @map("hire_date") @db.Date
+  status                EmployeeStatus @default(ACTIVE)
+  leftOn                DateTime?      @map("left_on") @db.Date
+  socialInsuranceNo     String?        @map("social_insurance_no")
+  healthFacility        String?        @map("health_facility")
+  avatarFileId          String?        @map("avatar_file_id") @db.Uuid
+  profileReviewedAt     DateTime?      @map("profile_reviewed_at") @db.Timestamptz
+  welcomeSkips          Int            @default(0) @map("welcome_skips") @db.SmallInt
+  searchText            String?        @map("search_text")
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  orgUnit            OrgUnit                 @relation("orgEmployees", fields: [orgUnitId], references: [id])
+  avatar             File?                   @relation("employeeAvatar", fields: [avatarFileId], references: [id])
+  managedUnits       OrgUnit[]               @relation("orgManager")
+  user               User?
+  identity           EmployeeIdentity?
+  dependents         Dependent[]
+  changeRequests     ProfileChangeRequest[]
+  memberships        Membership[]
+  passports          Passport[]
+  tripMemberships    TripMember[]
+  awards             Award[]
+  ratings            MonthlyRating[]         @relation("ratingEmployee")
+  ratingsToGive      MonthlyRating[]         @relation("ratingRater")
+  ratingSubmissions  RatingSubmission[]
+  shiftAssignments   ShiftAssignment[]
+  leaves             Leave[]
+  punches            AttendancePunch[]
+  attendanceDays     AttendanceDay[]
+  lateIncidents      LateIncident[]          @relation("lateEmployee")
+  lateToApprove      LateIncident[]          @relation("lateApprover")
+  lateWarnings       LateWarning[]
+  makeupRequests     MakeupRequest[]         @relation("makeupEmployee")
+  makeupToApprove    MakeupRequest[]         @relation("makeupApprover")
+  makeupSessions     MakeupSession[]
+  ownedFiles         File[]                  @relation("fileOwner")
+
+  @@index([orgUnitId])
+  @@map("employees")
+}
+
+model EmployeeIdentity {
+  employeeId           String    @id @map("employee_id") @db.Uuid
+  cccdEnc              Bytes     @map("cccd_enc")
+  cccdHash             Bytes     @unique @map("cccd_hash")
+  cccdLast4            String    @map("cccd_last4") @db.Char(4)
+  cccdIssueDate        DateTime  @map("cccd_issue_date") @db.Date
+  cccdIssuePlace       String    @map("cccd_issue_place")
+  cccdExpiryDate       DateTime? @map("cccd_expiry_date") @db.Date
+  cccdFrontFileId      String?   @map("cccd_front_file_id") @db.Uuid
+  cccdBackFileId       String?   @map("cccd_back_file_id") @db.Uuid
+  permanentAddressLine String    @map("permanent_address_line")
+  permanentWard        String    @map("permanent_ward")
+  permanentProvince    String    @map("permanent_province")
+  currentAddressLine   String?   @map("current_address_line")
+  currentWard          String?   @map("current_ward")
+  currentProvince      String?   @map("current_province")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee             Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  frontFile            File?     @relation("cccdFront", fields: [cccdFrontFileId], references: [id])
+  backFile             File?     @relation("cccdBack", fields: [cccdBackFileId], references: [id])
+
+  @@map("employee_identity")
+}
+
+model Dependent {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  fullName          String    @map("full_name")
+  relation          String
+  dob               DateTime  @db.Date
+  gender            Gender?
+  idNumberEnc       Bytes?    @map("id_number_enc")
+  idNumberLast4     String?   @map("id_number_last4") @db.Char(4)
+  healthInsuranceNo String?   @map("health_insurance_no")
+  insuranceScheme   String?   @map("insurance_scheme")
+  insuredFrom       DateTime? @map("insured_from") @db.Date
+  insuredTo         DateTime? @map("insured_to") @db.Date
+  isInsured         Boolean   @default(false) @map("is_insured")
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("dependents")
+}
+
+model ProfileChangeRequest {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId      String        @map("employee_id") @db.Uuid
+  changeGroup     ChangeGroup   @map("change_group")
+  targetId        String?       @map("target_id") @db.Uuid
+  payloadEnc      Bytes         @map("payload_enc")
+  evidenceFileIds String[]      @default([]) @map("evidence_file_ids") @db.Uuid
+  status          RequestStatus @default(PENDING)
+  reviewedBy      String?       @map("reviewed_by")
+  reviewedAt      DateTime?     @map("reviewed_at") @db.Timestamptz
+  reviewNote      String?       @map("review_note")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee        Employee      @relation(fields: [employeeId], references: [id])
+
+  @@map("profile_change_requests")
+}
+
+// ───────────── 2.4 M2 Đoàn thể ─────────────
+
+model UnionOrganization {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              String           @unique
+  name              String
+  isParty           Boolean          @default(false) @map("is_party")
+  genderRestriction Gender?          @map("gender_restriction")
+  maxAgeYears       Int?             @map("max_age_years") @db.SmallInt
+  sortOrder         Int              @default(0) @map("sort_order")
+  isActive          Boolean          @default(true) @map("is_active")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  memberships       Membership[]
+  officers          UserPermission[]
+
+  @@map("union_organizations")
+}
+
+model Membership {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId     String             @map("employee_id") @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  joinedOn       DateTime           @map("joined_on") @db.Date
+  cellName       String?            @map("cell_name")
+  positionTitle  String?            @map("position_title")
+  status         MembershipStatus   @default(ACTIVE)
+  endedOn        DateTime?          @map("ended_on") @db.Date
+  note           String?
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee       Employee           @relation(fields: [employeeId], references: [id])
+  organization   UnionOrganization  @relation(fields: [organizationId], references: [id])
+  partyDetails   PartyMemberDetail?
+
+  @@map("memberships")
+}
+
+model PartyMemberDetail {
+  membershipId String     @id @map("membership_id") @db.Uuid
+  admittedOn   DateTime   @map("admitted_on") @db.Date
+  officialOn   DateTime?  @map("official_on") @db.Date
+  cardNoEnc    Bytes?     @map("card_no_enc")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  membership   Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+
+  @@map("party_member_details")
+}
+
+// ───────────── 2.5 M3 Công tác nước ngoài ─────────────
+
+model Country {
+  code      String        @id @db.Char(2)
+  nameVi    String        @map("name_vi")
+  isActive  Boolean       @default(true) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  trips     TripCountry[]
+
+  @@map("countries")
+}
+
+model Passport {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId  String       @map("employee_id") @db.Uuid
+  numberEnc   Bytes        @map("number_enc")
+  numberLast4 String       @map("number_last4") @db.Char(4)
+  type        PassportType
+  issuedOn    DateTime     @map("issued_on") @db.Date
+  expiresOn   DateTime     @map("expires_on") @db.Date
+  heldByOrg   Boolean      @default(false) @map("held_by_org")
+  isCurrent   Boolean      @default(true) @map("is_current")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee    Employee     @relation(fields: [employeeId], references: [id])
+  tripMembers TripMember[]
+
+  @@map("passports")
+}
+
+model OverseasTrip {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  decisionNo       String        @map("decision_no")
+  decisionDate     DateTime      @map("decision_date") @db.Date
+  decisionFileId   String?       @map("decision_file_id") @db.Uuid
+  purpose          String
+  hostOrganization String?       @map("host_organization")
+  cities           String?
+  departOn         DateTime      @map("depart_on") @db.Date
+  returnOn         DateTime      @map("return_on") @db.Date
+  actualReturnOn   DateTime?     @map("actual_return_on") @db.Date
+  fundingSource    String?       @map("funding_source")
+  estimatedCost    Decimal?      @map("estimated_cost") @db.Decimal(14, 0)
+  status           TripStatus    @default(PLANNED)
+  cancelledReason  String?       @map("cancelled_reason")
+  createdBy        String        @map("created_by")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  decisionFile     File?         @relation("tripDecision", fields: [decisionFileId], references: [id])
+  countries        TripCountry[]
+  members          TripMember[]
+
+  @@map("overseas_trips")
+}
+
+model TripCountry {
+  tripId      String       @map("trip_id") @db.Uuid
+  countryCode String       @map("country_code") @db.Char(2)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  trip        OverseasTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  country     Country      @relation(fields: [countryCode], references: [code])
+
+  @@id([tripId, countryCode])
+  @@map("trip_countries")
+}
+
+model TripMember {
+  tripId            String       @map("trip_id") @db.Uuid
+  employeeId        String       @map("employee_id") @db.Uuid
+  isLeader          Boolean      @default(false) @map("is_leader")
+  passportId        String?      @map("passport_id") @db.Uuid
+  reportFileId      String?      @map("report_file_id") @db.Uuid
+  reportSummary     String?      @map("report_summary")
+  reportSubmittedAt DateTime?    @map("report_submitted_at") @db.Timestamptz
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  trip              OverseasTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  employee          Employee     @relation(fields: [employeeId], references: [id])
+  passport          Passport?    @relation(fields: [passportId], references: [id])
+  reportFile        File?        @relation("tripReport", fields: [reportFileId], references: [id])
+
+  @@id([tripId, employeeId])
+  @@map("trip_members")
+}
+
+// ───────────── 2.6 M4 Khen thưởng ─────────────
+
+model AwardType {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                String      @unique
+  name                String
+  cycle               AwardCycle
+  target              AwardTarget @default(INDIVIDUAL)
+  requiresAwardTypeId String?     @map("requires_award_type_id") @db.Uuid
+  eligibilityRule     Json?       @map("eligibility_rule")
+  sortOrder           Int         @default(0) @map("sort_order")
+  isActive            Boolean     @default(true) @map("is_active")
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  requires            AwardType?  @relation("awardRequires", fields: [requiresAwardTypeId], references: [id])
+  requiredBy          AwardType[] @relation("awardRequires")
+  awards              Award[]
+
+  @@map("award_types")
+}
+
+model Award {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  awardTypeId    String    @map("award_type_id") @db.Uuid
+  periodYear     Int       @map("period_year") @db.SmallInt
+  periodHalf     Int?      @map("period_half") @db.SmallInt
+  decisionNo     String    @map("decision_no")
+  decisionDate   DateTime  @map("decision_date") @db.Date
+  awardLevel     String?   @map("award_level")
+  amount         Decimal?  @db.Decimal(14, 0)
+  decisionFileId String?   @map("decision_file_id") @db.Uuid
+  note           String?
+  createdBy      String    @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee       Employee  @relation(fields: [employeeId], references: [id])
+  awardType      AwardType @relation(fields: [awardTypeId], references: [id])
+  decisionFile   File?     @relation("awardDecision", fields: [decisionFileId], references: [id])
+
+  @@map("awards")
+}
+
+// ───────────── 2.7 M5 Xếp loại ─────────────
+
+model RatingPeriod {
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  month       DateTime           @unique @db.Date
+  status      PeriodStatus       @default(OPEN)
+  dueOn       DateTime           @map("due_on") @db.Date
+  openedAt    DateTime           @default(now()) @map("opened_at") @db.Timestamptz
+  closedAt    DateTime?          @map("closed_at") @db.Timestamptz
+  closedBy    String?            @map("closed_by")
+  closeNote   String?            @map("close_note")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  submissions RatingSubmission[]
+  ratings     MonthlyRating[]
+
+  @@map("rating_periods")
+}
+
+model RatingSubmission {
+  periodId        String       @map("period_id") @db.Uuid
+  raterEmployeeId String       @map("rater_employee_id") @db.Uuid
+  submittedAt     DateTime     @default(now()) @map("submitted_at") @db.Timestamptz
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  period          RatingPeriod @relation(fields: [periodId], references: [id])
+  rater           Employee     @relation(fields: [raterEmployeeId], references: [id])
+
+  @@id([periodId, raterEmployeeId])
+  @@map("rating_submissions")
+}
+
+model MonthlyRating {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  periodId          String       @map("period_id") @db.Uuid
+  employeeId        String       @map("employee_id") @db.Uuid
+  orgUnitId         String       @map("org_unit_id") @db.Uuid
+  raterEmployeeId   String       @map("rater_employee_id") @db.Uuid
+  suggestedGrade    Grade        @map("suggested_grade")
+  suggestionReasons Json         @map("suggestion_reasons")
+  grade             Grade?
+  comment           String?
+  ratedBy           String?      @map("rated_by")
+  ratedAt           DateTime?    @map("rated_at") @db.Timestamptz
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  period            RatingPeriod @relation(fields: [periodId], references: [id])
+  employee          Employee     @relation("ratingEmployee", fields: [employeeId], references: [id])
+  rater             Employee     @relation("ratingRater", fields: [raterEmployeeId], references: [id])
+  orgUnit           OrgUnit      @relation(fields: [orgUnitId], references: [id])
+
+  @@unique([periodId, employeeId])
+  @@index([periodId, raterEmployeeId], map: "monthly_ratings_rater")
+  @@map("monthly_ratings")
+}
+
+// ───────────── 2.8 M6 Ca, lịch, nghỉ phép ─────────────
+
+model Shift {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String
+  startTime      DateTime          @map("start_time") @db.Time(6)
+  endTime        DateTime          @map("end_time") @db.Time(6)
+  breakStart     DateTime?         @map("break_start") @db.Time(6)
+  breakEnd       DateTime?         @map("break_end") @db.Time(6)
+  weekdays       Int[]             @db.SmallInt
+  graceMinutes   Int               @default(5) @map("grace_minutes") @db.SmallInt
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  assignments    ShiftAssignment[]
+  attendanceDays AttendanceDay[]
+
+  @@map("shifts")
+}
+
+model ShiftAssignment {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shiftId       String    @map("shift_id") @db.Uuid
+  orgUnitId     String?   @map("org_unit_id") @db.Uuid
+  employeeId    String?   @map("employee_id") @db.Uuid
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  shift         Shift     @relation(fields: [shiftId], references: [id])
+  orgUnit       OrgUnit?  @relation(fields: [orgUnitId], references: [id])
+  employee      Employee? @relation(fields: [employeeId], references: [id])
+
+  @@map("shift_assignments")
+}
+
+model Holiday {
+  date      DateTime    @id @db.Date
+  name      String
+  kind      HolidayKind
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("holidays")
+}
+
+model Leave {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  fromDate   DateTime @map("from_date") @db.Date
+  toDate     DateTime @map("to_date") @db.Date
+  part       DayPart  @default(FULL)
+  leaveType  String   @map("leave_type")
+  note       String?
+  createdBy  String   @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("leaves")
+}
+
+// ───────────── 2.9 M6 Chấm công ─────────────
+
+model AttendanceMapping {
+  id        String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String             @unique
+  config    Json
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  imports   AttendanceImport[]
+
+  @@map("attendance_mappings")
+}
+
+model AttendanceImport {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fileId        String?            @map("file_id") @db.Uuid
+  mappingId     String?            @map("mapping_id") @db.Uuid
+  source        String             @default("FILE")
+  dateFrom      DateTime?          @map("date_from") @db.Date
+  dateTo        DateTime?          @map("date_to") @db.Date
+  status        ImportStatus       @default(QUEUED)
+  stats         Json?
+  error         String?
+  createdBy     String             @map("created_by")
+  finishedAt    DateTime?          @map("finished_at") @db.Timestamptz
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  file          File?              @relation("importFile", fields: [fileId], references: [id])
+  mapping       AttendanceMapping? @relation(fields: [mappingId], references: [id])
+  punches       AttendancePunch[]
+  lateIncidents LateIncident[]
+
+  @@map("attendance_imports")
+}
+
+model AttendancePunch {
+  id         BigInt           @id @default(autoincrement())
+  employeeId String           @map("employee_id") @db.Uuid
+  punchedAt  DateTime         @map("punched_at") @db.Timestamptz
+  importId   String           @map("import_id") @db.Uuid
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  employee   Employee         @relation(fields: [employeeId], references: [id])
+  import     AttendanceImport @relation(fields: [importId], references: [id])
+
+  @@unique([employeeId, punchedAt])
+  @@map("attendance_punches")
+}
+
+model AttendanceDay {
+  employeeId   String    @map("employee_id") @db.Uuid
+  workDate     DateTime  @map("work_date") @db.Date
+  dayType      DayType   @map("day_type")
+  shiftId      String?   @map("shift_id") @db.Uuid
+  firstIn      DateTime? @map("first_in") @db.Timestamptz
+  lastOut      DateTime? @map("last_out") @db.Timestamptz
+  minutesLate  Int       @default(0) @map("minutes_late")
+  minutesEarly Int       @default(0) @map("minutes_early")
+  isAbsent     Boolean   @default(false) @map("is_absent")
+  computedAt   DateTime  @default(now()) @map("computed_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  shift        Shift?    @relation(fields: [shiftId], references: [id])
+
+  @@id([employeeId, workDate])
+  @@map("attendance_days")
+}
+
+// ───────────── 2.10 M6 Đi trễ ─────────────
+
+model LateReason {
+  code               String            @id
+  name               String
+  requiresActualTime Boolean           @default(false) @map("requires_actual_time")
+  sortOrder          Int               @default(0) @map("sort_order")
+  isActive           Boolean           @default(true) @map("is_active")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  explanations       LateExplanation[]
+
+  @@map("late_reasons")
+}
+
+model LateIncident {
+  id                    String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId            String                     @map("employee_id") @db.Uuid
+  workDate              DateTime                   @map("work_date") @db.Date
+  shiftStartAt          DateTime                   @map("shift_start_at") @db.Timestamptz
+  firstInAt             DateTime                   @map("first_in_at") @db.Timestamptz
+  minutesLate           Int                        @map("minutes_late")
+  status                LateStatus                 @default(PENDING)
+  statusBeforeMakeup    LateStatus?                @map("status_before_makeup")
+  explanationDueAt      DateTime                   @map("explanation_due_at") @db.Timestamptz
+  reminderSentAt        DateTime?                  @map("reminder_sent_at") @db.Timestamptz
+  pausedRemaining       Unsupported("interval")?   @map("paused_remaining")
+  approverEmployeeId    String                     @map("approver_employee_id") @db.Uuid
+  countsTowardThreshold Boolean?                   @map("counts_toward_threshold")
+  importId              String?                    @map("import_id") @db.Uuid
+  createdAt             DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee              Employee                   @relation("lateEmployee", fields: [employeeId], references: [id])
+  approver              Employee                   @relation("lateApprover", fields: [approverEmployeeId], references: [id])
+  import                AttendanceImport?          @relation(fields: [importId], references: [id])
+  explanation           LateExplanation?
+  makeupTargets         MakeupTarget[]
+
+  @@unique([employeeId, workDate])
+  @@map("late_incidents")
+}
+
+model LateExplanation {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lateIncidentId String       @unique @map("late_incident_id") @db.Uuid
+  reasonCode     String       @map("reason_code")
+  content        String
+  actualInTime   DateTime?    @map("actual_in_time") @db.Time(6)
+  evidenceFileId String?      @map("evidence_file_id") @db.Uuid
+  submittedAt    DateTime     @default(now()) @map("submitted_at") @db.Timestamptz
+  decision       Decision?
+  decisionNote   String?      @map("decision_note")
+  decidedBy      String?      @map("decided_by")
+  decidedAt      DateTime?    @map("decided_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  lateIncident   LateIncident @relation(fields: [lateIncidentId], references: [id])
+  reason         LateReason   @relation(fields: [reasonCode], references: [code])
+  evidenceFile   File?        @relation("lateEvidence", fields: [evidenceFileId], references: [id])
+
+  @@map("late_explanations")
+}
+
+model LateWarning {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId       String   @map("employee_id") @db.Uuid
+  month            DateTime @db.Date
+  level            Int      @db.SmallInt
+  countedIncidents Int      @map("counted_incidents")
+  totalMinutes     Int      @map("total_minutes")
+  sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  employee         Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month, level])
+  @@map("late_warnings")
+}
+
+// ───────────── 2.11 M7 Công bù ─────────────
+
+model MakeupRequest {
+  id                 String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeId         String          @map("employee_id") @db.Uuid
+  approverEmployeeId String          @map("approver_employee_id") @db.Uuid
+  status             MakeupStatus    @default(PENDING)
+  requiredMinutes    Int             @map("required_minutes")
+  plannedMinutes     Int             @map("planned_minutes")
+  workDescription    String          @map("work_description")
+  planFileId         String          @map("plan_file_id") @db.Uuid
+  decisionNote       String?         @map("decision_note")
+  decidedBy          String?         @map("decided_by")
+  decidedAt          DateTime?       @map("decided_at") @db.Timestamptz
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  employee           Employee        @relation("makeupEmployee", fields: [employeeId], references: [id])
+  approver           Employee        @relation("makeupApprover", fields: [approverEmployeeId], references: [id])
+  planFile           File            @relation("makeupPlan", fields: [planFileId], references: [id])
+  targets            MakeupTarget[]
+  sessions           MakeupSession[]
+
+  @@map("makeup_requests")
+}
+
+model MakeupTarget {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  makeupRequestId String        @map("makeup_request_id") @db.Uuid
+  lateIncidentId  String?       @map("late_incident_id") @db.Uuid
+  targetDate      DateTime      @map("target_date") @db.Date
+  minutes         Int
+  kind            String
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  request         MakeupRequest @relation(fields: [makeupRequestId], references: [id], onDelete: Cascade)
+  lateIncident    LateIncident? @relation(fields: [lateIncidentId], references: [id])
+
+  @@map("makeup_targets")
+}
+
+model MakeupSession {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  makeupRequestId String        @map("makeup_request_id") @db.Uuid
+  employeeId      String        @map("employee_id") @db.Uuid
+  workDate        DateTime      @map("work_date") @db.Date
+  startAt         DateTime      @map("start_at") @db.Timestamptz
+  endAt           DateTime      @map("end_at") @db.Timestamptz
+  plannedMinutes  Int?          @map("planned_minutes")
+  actualMinutes   Int?          @map("actual_minutes")
+  reconciledAt    DateTime?     @map("reconciled_at") @db.Timestamptz
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  request         MakeupRequest @relation(fields: [makeupRequestId], references: [id], onDelete: Cascade)
+  employee        Employee      @relation(fields: [employeeId], references: [id])
+
+  @@map("makeup_sessions")
+}
+
+// ───────────── 2.12 Hệ thống ─────────────
+
+model File {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storageKey      String             @unique @map("storage_key")
+  originalName    String             @map("original_name")
+  mimeType        String             @map("mime_type")
+  sizeBytes       Int                @map("size_bytes")
+  sha256          String             @db.Char(64)
+  isEncrypted     Boolean            @default(false) @map("is_encrypted")
+  isSensitive     Boolean            @default(false) @map("is_sensitive")
+  category        String
+  ownerEmployeeId String?            @map("owner_employee_id") @db.Uuid
+  uploadedBy      String             @map("uploaded_by")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  owner           Employee?          @relation("fileOwner", fields: [ownerEmployeeId], references: [id])
+  avatarOf        Employee[]         @relation("employeeAvatar")
+  cccdFrontOf     EmployeeIdentity[] @relation("cccdFront")
+  cccdBackOf      EmployeeIdentity[] @relation("cccdBack")
+  tripDecisions   OverseasTrip[]     @relation("tripDecision")
+  tripReports     TripMember[]       @relation("tripReport")
+  awardDecisions  Award[]            @relation("awardDecision")
+  imports         AttendanceImport[] @relation("importFile")
+  lateEvidence    LateExplanation[]  @relation("lateEvidence")
+  makeupPlans     MakeupRequest[]    @relation("makeupPlan")
+
+  @@map("files")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id")
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model EmailTemplate {
+  code      String        @id
+  subject   String
+  intro     String
+  updatedBy String?       @map("updated_by")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  outbox    EmailOutbox[]
+
+  @@map("email_templates")
+}
+
+model EmailOutbox {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dedupeKey    String        @unique @map("dedupe_key")
+  templateCode String        @map("template_code")
+  toAddresses  String[]      @map("to_addresses")
+  ccAddresses  String[]      @default([]) @map("cc_addresses")
+  data         Json
+  status       OutboxStatus  @default(PENDING)
+  attempts     Int           @default(0) @db.SmallInt
+  lastError    String?       @map("last_error")
+  sentAt       DateTime?     @map("sent_at") @db.Timestamptz
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  template     EmailTemplate @relation(fields: [templateCode], references: [code])
+
+  @@map("email_outbox")
+}
+
+model RuleSet {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  effectiveFrom DateTime @unique @map("effective_from") @db.Date
+  config        Json
+  createdBy     String   @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("rule_sets")
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  at          DateTime @default(now()) @db.Timestamptz
+  actorUserId String?  @map("actor_user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  ip          String?  @db.Inet
+  before      Json?
+  after       Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("audit_logs")
+}
+
+model WorkerHeartbeat {
+  id     Int      @id @default(1)
+  beatAt DateTime @default(now()) @map("beat_at") @db.Timestamptz
+
+  @@map("worker_heartbeat")
+}

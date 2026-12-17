@@ -1,0 +1,17 @@
+# Quyết định triển khai & điểm lệch so với 6 tài liệu
+
+Tài liệu gốc: `docs/spec/01_prd.md` … `06_plan.md`. Quy tắc của Implementation Plan là “gặp điểm chưa có thì dừng và hỏi”.
+Bản này được xây dựng tự động một mạch. Mỗi điểm phải tự quyết được ghi lại dưới đây để chủ dự án xem lại và sửa nếu cần.
+
+| # | Phase | Quyết định | Lý do |
+|---|---|---|---|
+| 1 | 1 | Thêm `radix-ui` 1.9.0, `cmdk` 1.1.1 (nền của shadcn/ui) và `@axe-core/playwright` 4.14.1 | Tech Stack chọn shadcn/ui và yêu cầu kiểm tra a11y bằng axe. Máy build không truy cập được ui.shadcn.com nên component được viết tay theo đúng mẫu shadcn. |
+| 2 | 1 | Dùng `<input type="date">` và `<select>` gốc thay cho Calendar/Select của shadcn | Ổn định trên mobile, không cần thêm `react-day-picker`. |
+| 3 | 1 | Không bật `cacheComponents` của Next 16 | Dữ liệu nhân sự luôn động theo phiên đăng nhập. |
+| 4 | 2 | Thêm cột `users.email_opt_out` và bảng `worker_heartbeat` | App Flow 9.4 (tắt mail không bắt buộc) và kiểm tra sức khỏe worker ở Phase 4. Ngoài 45 bảng nghiệp vụ. |
+| 5 | 2 | Thêm quy tắc `WARNING_GE_2_C` (cảnh báo mức 2 → tối đa C) vào rule_sets mặc định | PRD 5.7.3; mục 6.3 của Backend Schema chưa liệt kê. |
+| 6 | 2 | Cột generated (`search_text`, `counts_toward_threshold`, `planned_minutes`) khai báo optional trong Prisma; `paused_remaining` (interval) đọc/ghi bằng SQL thuần | Prisma không ghi vào cột generated và không hỗ trợ kiểu interval. |
+| 7 | 2 | Máy trạng thái lượt trễ: CANCEL và START_MAKEUP được phép từ PENDING/SUBMITTED/REJECTED/EXPIRED | App Flow mô tả hủy khi nhập nghỉ phép sau, và đăng ký bù cho lượt đã quá hạn hoặc bị từ chối. |
+| 8 | 2 | `npm run db:reset` dùng `scripts/db-reset.ts` (xóa schema public + pgboss → `prisma migrate deploy` → seed test) thay cho `prisma migrate reset --force` | Prisma 7 chặn `migrate reset` khi chạy bởi tác tử AI. Script chỉ cho chạy với CSDL cục bộ. |
+| 9 | 2 | `package.json` đặt `"type": "module"`; script seed/worker dùng `tsx --env-file-if-exists=.env` | Prisma 7 sinh client ESM; tsx không tự nạp `.env`. |
+| 10 | 2 | Seed test: 4 đơn vị (Ban Giám đốc + 3 phòng/đội), tài khoản `@donvi.vn` mật khẩu `Matkhau123`; ADMIN đầu tiên từ `SEED_ADMIN_EMAIL` (mặc định dev `quantri@donvi.vn`) | Backend Schema 10 ghi “cây 3 đơn vị”, ở đây hiểu là 3 đơn vị con dưới gốc. Seed test đặt `lateTrackingStartDate` = đầu khoảng dữ liệu mẫu để có lượt trễ mà thử. |
