@@ -27,8 +27,8 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
     subject: '[Nhân sự] Kích hoạt tài khoản của bạn',
     intro: 'Chào {{ho_ten}}, tài khoản của bạn trên hệ thống Nhân sự nội bộ đã được tạo. Bấm nút bên dưới để đặt mật khẩu và kích hoạt. Liên kết có hiệu lực đến {{han}}.',
     button: 'Kích hoạt tài khoản',
-    variables: ['ho_ten', 'han', 'link'],
-    sample: { ...common, han: '24/12/2026' },
+    variables: ['ho_ten', 'email', 'han', 'link'],
+    sample: { ...common, email: 'an.nv@donvi.vn', han: '24/12/2026' },
   },
   {
     code: 'password-reset',
@@ -153,8 +153,8 @@ export const EMAIL_TEMPLATES: TemplateDef[] = [
     subject: '[Nhân sự] Việc cần chú ý ngày {{ngay}}',
     intro: 'Chào {{ho_ten}}, hôm nay có {{tong}} mục cần chú ý: {{tom_tat}}.',
     button: 'Mở trang tổng quan',
-    variables: ['ho_ten', 'ngay', 'tong', 'tom_tat', 'link'],
-    sample: { ...common, ngay: '18/12/2026', tong: '5', tom_tat: '2 yêu cầu thay đổi hồ sơ chờ duyệt, 3 CCCD sắp hết hạn' },
+    variables: ['ho_ten', 'ngay', 'tong', 'tom_tat', 'chi_tiet', 'link'],
+    sample: { ...common, ngay: '18/12/2026', tong: '5', tom_tat: '2 yêu cầu thay đổi hồ sơ chờ duyệt, 3 CCCD sắp hết hạn', chi_tiet: 'Yêu cầu thay đổi hồ sơ chờ duyệt|2\nCCCD sắp hết hạn|3' },
   },
 ]
 

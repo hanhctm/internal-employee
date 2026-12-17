@@ -14,6 +14,7 @@ export function Avatar({ name, src, size = 32, className }: { name: string; src?
       style={{ width: size, height: size }}
       aria-hidden
     >
+      {/* eslint-disable-next-line @next/next/no-img-element -- ảnh qua /api/files có kiểm tra quyền */}
       {src ? <img src={src} alt="" className="size-full object-cover" /> : initials(name)}
     </span>
   )
