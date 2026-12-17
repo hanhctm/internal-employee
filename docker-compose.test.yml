@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ie
+      POSTGRES_PASSWORD: ie
+      POSTGRES_DB: internal_employee_test
+      TZ: Asia/Ho_Chi_Minh
+    ports: ['5433:5432']
+    tmpfs: [/var/lib/postgresql/data]
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports: ['1026:1025', '8026:8025']

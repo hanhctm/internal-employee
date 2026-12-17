@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --radius: 0.375rem;               /* 6px */
+
+  --background: #FFFFFF;
+  --foreground: #0F1B2A;
+  --surface: #F6F8FA;
+  --card: #FFFFFF;
+  --card-foreground: #0F1B2A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F1B2A;
+  --primary: #0B4F8A;
+  --primary-hover: #093F6E;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEF1F4;
+  --secondary-foreground: #0F1B2A;
+  --muted: #F3F5F7;
+  --muted-foreground: #5B6776;
+  --accent: #EEF5FB;
+  --accent-foreground: #0B4F8A;
+  --border: #DDE3E9;
+  --input: #8794A1;
+  --ring: #0B4F8A;
+  --destructive: #C62828;
+  --destructive-foreground: #FFFFFF;
+
+  --brand-teal: #0B726E;
+  --brand-teal-soft: #E8F6F5;
+
+  --success: #E6F4EA;  --success-foreground: #1E6B34;
+  --info: #E7F0FA;     --info-foreground: #0B4F8A;
+  --warning: #FDF3E1;  --warning-foreground: #8A5300;
+  --danger: #FCE8E8;   --danger-foreground: #A11D1D;
+  --neutral: #EEF1F4;  --neutral-foreground: #3F4A57;
+
+  --chart-1: #0B4F8A;   /* đi trễ, chuỗi đơn */
+  --chart-a: #2E8B57;   /* xếp loại A */
+  --chart-b: #3B7DD8;   /* xếp loại B */
+  --chart-c: #C62828;   /* xếp loại C */
+}
+
+@theme inline {
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);   /* 4px: badge, ô nhỏ */
+  --radius-md: var(--radius);               /* 6px: nút, ô nhập */
+  --radius-lg: calc(var(--radius) + 2px);   /* 8px: thẻ, dialog */
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-teal-soft: var(--brand-teal-soft);
+  --color-success: var(--success);   --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);         --color-info-foreground: var(--info-foreground);
+  --color-warning: var(--warning);   --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);     --color-danger-foreground: var(--danger-foreground);
+  --color-neutral: var(--neutral);   --color-neutral-foreground: var(--neutral-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-a: var(--chart-a);
+  --color-chart-b: var(--chart-b);
+  --color-chart-c: var(--chart-c);
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
