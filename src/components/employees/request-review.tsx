@@ -35,7 +35,7 @@ export function RequestReviewDrawer() {
   )
 }
 
-function ReviewBody({ id, close }: { id: string; close: () => void }) {
+export function ReviewBody({ id, close, onDone }: { id: string; close: () => void; onDone?: () => void }) {
   const router = useRouter()
   const [data, setData] = React.useState<Detail | null>(null)
   const [note, setNote] = React.useState('')
@@ -54,7 +54,8 @@ function ReviewBody({ id, close }: { id: string; close: () => void }) {
     act.run(() => reviewProfileChangeAction({ id, decision, note }), {
       success: decision === 'APPROVE' ? 'Đã duyệt và cập nhật hồ sơ.' : 'Đã từ chối đề nghị.',
       onOk: () => {
-        close()
+        if (onDone) onDone()
+        else close()
         router.refresh()
       },
     })

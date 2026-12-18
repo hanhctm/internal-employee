@@ -18,7 +18,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.int.test.ts'],
     environment: 'node',
-    globalSetup: ['src/test/global-setup.ts'],
+    globalSetup: process.env.SKIP_RESET ? [] : ['src/test/global-setup.ts'],
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 180_000,

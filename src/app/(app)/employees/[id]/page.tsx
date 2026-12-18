@@ -10,6 +10,7 @@ import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LinkTabs } from '@/components/ui/tabs'
+import { AttendanceTab } from '@/components/attendance/attendance-tab'
 import { DependentsSection, EmptyTab, HistorySection, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
 import { EmployeeForm } from '@/components/employees/employee-form'
 import { MarkLeftDialog } from '@/components/employees/profile-actions'
@@ -105,7 +106,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       {tab === 'trips' ? <EmptyTab text="Chưa có chuyến công tác nước ngoài." /> : null}
       {tab === 'awards' ? <EmptyTab text="Chưa có thành tích, khen thưởng." /> : null}
       {tab === 'ratings' ? <EmptyTab text="Chưa có kết quả xếp loại đã chốt." /> : null}
-      {tab === 'attendance' ? <EmptyTab text="Bảng công theo tháng hiển thị tại đây." /> : null}
+      {tab === 'attendance' ? <AttendanceTab actor={actor} employeeId={id} month={str(sp.month)} /> : null}
       {tab === 'history' ? <HistorySection actor={actor} employeeId={id} page={pageOf(sp.page)} hrefFor={(pg) => `/employees/${id}?tab=history&page=${pg}`} /> : null}
     </div>
   )

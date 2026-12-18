@@ -34,3 +34,12 @@ Bản này được xây dựng tự động một mạch. Mỗi điểm phải 
 | 27 | 5 | Đánh dấu nghỉ việc: bỏ vai trò quản lý đơn vị nếu đang giữ, khóa tài khoản, xóa phiên đăng nhập | Tránh đơn vị có người quản lý đã nghỉ. |
 | 28 | 5 | Sơ đồ tổ chức chỉ có một đơn vị gốc; ngừng hoạt động đơn vị khi còn nhân viên hoặc đơn vị con đang hoạt động thì bị chặn | Phạm vi quản lý dựa trên cây đơn vị; nhiều gốc làm phạm vi LEADER không rõ ràng. |
 | 29 | 5 | Đề nghị đã xử lý chỉ hiển thị giá trị đề nghị; giá trị trước/sau xem ở tab Lịch sử | Bảng `profile_change_requests` không lưu ảnh chụp giá trị cũ; audit log đã có `before`/`after`. |
+| 30 | 6 | Chưa có file mẫu của máy chấm công → hỗ trợ .xlsx/.csv chung: ánh xạ cột (mã, ngày, giờ hoặc ngày-giờ chung một cột), định dạng ngày chọn được, một ô có thể chứa nhiều giờ; lưu được mẫu ánh xạ theo tên | Kế hoạch Phase 6 yêu cầu “nhập file mẫu thật của đơn vị”: cần đơn vị cung cấp file để kiểm lại. |
+| 31 | 6 | Ghép mã trong file với `attendance_code` trước, không có thì với mã nhân viên | Nhiều máy chấm công dùng luôn mã nhân viên. |
+| 32 | 6 | Mỗi lô chỉ tính lại ngày công cho nhân viên có trong file, trong khoảng ngày của file, không quá hôm nay | Ngày tương lai chưa có dữ liệu sẽ bị tính là vắng. |
+| 33 | 6 | Không xác định được người duyệt (đơn vị và cấp trên đều chưa có quản lý) → không tạo lượt trễ, ghi cảnh báo trong kết quả lô | Lượt trễ không có người duyệt sẽ không ai xử lý; HR thấy cảnh báo để gán quản lý rồi nhập lại. |
+| 34 | 6 | Nhập lại file chỉ hủy lượt trễ còn PENDING nếu ngày đó không còn trễ; nghỉ phép/ngày lễ nhập sau hủy cả lượt SUBMITTED/REJECTED/EXPIRED | Nghỉ có phép là căn cứ chắc chắn; dữ liệu máy chấm công nhập lại không nên xóa giải trình đã gửi. Lượt đã ACCEPTED giữ nguyên. |
+| 35 | 6 | “Quên chấm công” được chấp nhận → giờ vào thực tế thay giờ máy trong `attendance_days` (số phút trễ tính lại) | FR-6.11; bảng công hiển thị đúng sau khi duyệt. |
+| 36 | 6 | Chưa làm nhập nghỉ phép bằng Excel; HR nhập từng khoảng nghỉ trên màn Nghỉ có phép | Tài liệu không mô tả mẫu file nghỉ phép. |
+| 37 | 6 | Mục “Công bù” trong hộp việc đã đếm/hiển thị; drawer duyệt công bù làm ở Phase 7 | Theo thứ tự phase. |
+| 38 | 6 | Hiệu năng: `scripts/perf-attendance-import.ts` đo trên CSDL test — 2.000 người × 22 ngày (44.000 dòng, 88.000 punch, 3.741 lượt trễ + mail) xử lý 25,7 giây | PRD 9: < 2 phút. |

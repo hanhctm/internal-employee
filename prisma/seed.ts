@@ -125,7 +125,11 @@ async function main() {
 }
 
 main()
-  .then(() => db.$disconnect())
+  .then(async () => {
+    await db.$disconnect()
+    // Hàng đợi pg-boss (gửi mail) mở kết nối riêng — thoát hẳn sau khi seed xong
+    process.exit(0)
+  })
   .catch(async (e) => {
     console.error(e)
     await db.$disconnect()

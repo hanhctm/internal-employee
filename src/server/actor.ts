@@ -112,6 +112,13 @@ export function scopeEmployeeWhere(actor: Actor) {
   }
 }
 
+/** Nhân viên có nằm trong phạm vi quản lý của actor (không tính chính actor)? */
+export async function isInManagedScope(actor: Actor, employeeId: string): Promise<boolean> {
+  if (!actor.managedUnitPaths.length) return false
+  // AND để điều kiện id của scope (loại chính mình) không ghi đè id cần kiểm tra
+  return (await db.employee.count({ where: { AND: [{ id: employeeId }, scopeEmployeeWhere(actor)] } })) > 0
+}
+
 /** HR, LEADER xem tất cả; MANAGER xem trong phạm vi; còn lại chỉ chính mình. */
 export function employeeReadWhere(actor: Actor) {
   if (hasRole(actor, 'HR', 'LEADER')) return {}

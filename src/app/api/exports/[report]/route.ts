@@ -2,6 +2,8 @@ import { requireApiActor } from '@/server/auth'
 import { ForbiddenError, NotFoundError } from '@/server/actor'
 import { exportEmployees, type EmployeeFilter } from '@/server/services/employees'
 import { exportOrgMembers } from '@/server/services/memberships'
+import { teamAttendance } from '@/server/services/attendance'
+import { audit } from '@/server/audit'
 import { sheetBuffer, xlsxResponse } from '@/server/excel'
 import { EMPLOYEE_STATUS_LABEL, GENDER_LABEL } from '@/lib/constants'
 import { dateKeyOfDbDate, todayKey } from '@/lib/time'
@@ -77,6 +79,34 @@ export async function GET(request: Request, ctx: { params: Promise<{ report: str
         rows,
       })
       return xlsxResponse(buf, `${org.code.toLowerCase()}-${todayKey()}.xlsx`)
+    }
+    if (report === 'team-attendance') {
+      const m = sp.get('month') ?? ''
+      const month = /^\d{4}-\d{2}$/.test(m) ? m : todayKey().slice(0, 7)
+      const { rows } = await teamAttendance(actor, { month, unitId: sp.get('unit') ?? undefined, q: sp.get('q') ?? undefined })
+      await audit(actor, 'export.team_attendance', { type: 'report', id: month }, { after: { rows: rows.length } })
+      type R = (typeof rows)[number]
+      const buf = await sheetBuffer<R>({
+        sheet: 'Chấm công',
+        title: `Tổng hợp chấm công tháng ${month.split('-').reverse().join('/')}`,
+        columns: [
+          { header: 'Mã NV', width: 12, value: (r) => r.code },
+          { header: 'Họ tên', width: 26, value: (r) => r.fullName },
+          { header: 'Đơn vị', width: 28, value: (r) => r.orgUnit.name },
+          { header: 'Ngày công', width: 10, value: (r) => r.workDays },
+          { header: 'Vắng', width: 8, value: (r) => r.absentDays },
+          { header: 'Lượt trễ', width: 9, value: (r) => r.lateCount },
+          { header: 'Chờ giải trình/duyệt', width: 12, value: (r) => r.pending },
+          { header: 'Chấp nhận', width: 10, value: (r) => r.accepted },
+          { header: 'Không chấp nhận', width: 12, value: (r) => r.rejected },
+          { header: 'Không giải trình', width: 12, value: (r) => r.expired },
+          { header: 'Đã bù', width: 8, value: (r) => r.madeUp },
+          { header: 'Tổng phút trễ', width: 11, value: (r) => r.minutes },
+          { header: 'Mức cảnh báo', width: 11, value: (r) => r.warningLevel || null },
+        ],
+        rows,
+      })
+      return xlsxResponse(buf, `cham-cong-${month}.xlsx`)
     }
     return Response.json({ error: 'Báo cáo không tồn tại.' }, { status: 404 })
   } catch (e) {

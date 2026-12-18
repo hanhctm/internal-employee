@@ -281,6 +281,31 @@ export async function seedTestData(defaultShiftId: string) {
     data: { stats: { rows: punches.length, employees: SEATS.length, inserted: punches.length } },
   })
 
-  console.info(`✓ Dữ liệu test: ${UNITS.length} đơn vị, ${SEATS.length} nhân viên, ${punches.length} lượt chấm công (${rangeFrom} → ${rangeTo})`)
+  // Xử lý lô như job process-attendance-import: tính ngày công, tạo lượt trễ, xếp hàng mail giải trình
+  const { processAttendanceImport } = await import('../src/server/services/attendance-import')
+  const stats = await processAttendanceImport(imp.id)
+
+  // Vài lượt trễ ở các trạng thái khác nhau để thử hộp việc / bảng công
+  const explain = async (login: string, take: number, opts: { decide?: 'ACCEPTED' | 'REJECTED'; expire?: boolean } = {}) => {
+    const rows = await db.lateIncident.findMany({ where: { employeeId: emp[login]!, status: 'PENDING' }, orderBy: { workDate: 'asc' }, take })
+    for (const r of rows) {
+      if (opts.expire) {
+        await db.lateIncident.updateMany({ where: { id: r.id }, data: { status: 'EXPIRED', explanationDueAt: instantAt(addDaysKey(today, -1), 9 * 60) } })
+        continue
+      }
+      const approverUser = await db.user.findFirst({ where: { employeeId: r.approverEmployeeId } })
+      await db.lateExplanation.create({
+        data: { lateIncidentId: r.id, reasonCode: 'TRAFFIC', content: 'Kẹt xe trên đường Điện Biên Phủ do tai nạn giao thông.', ...(opts.decide ? { decision: opts.decide, decidedBy: approverUser?.id ?? null, decidedAt: new Date(), decisionNote: opts.decide === 'REJECTED' ? 'Lý do chưa thuyết phục.' : null } : {}) },
+      })
+      await db.lateIncident.updateMany({ where: { id: r.id }, data: { status: opts.decide ?? 'SUBMITTED' } })
+    }
+  }
+  await explain('nv08', 2)
+  await explain('nv08', 1, { decide: 'ACCEPTED' })
+  await explain('nv02', 1)
+  await explain('nv02', 1, { decide: 'REJECTED' })
+  await explain('nv02', 1, { expire: true })
+
+  console.info(`✓ Dữ liệu test: ${UNITS.length} đơn vị, ${SEATS.length} nhân viên, ${punches.length} lượt chấm công (${rangeFrom} → ${rangeTo}), ${stats.newLateIncidents} lượt trễ, ${stats.emailsQueued} mail giải trình`)
   console.info(`  Tài khoản: leader / hr / hr2 / manager / manager2 / admin / nv01…nv24 @donvi.vn — mật khẩu ${TEST_PASSWORD}`)
 }

@@ -1,14 +1,81 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { requirePageActor } from '@/server/auth'
+import { hrOverview, managerOverview, myOverview } from '@/server/services/dashboard'
 import { PageHeader } from '@/components/layout/page-header'
+import { Card, CardHeader, CardTitle, StatCard } from '@/components/ui/card'
+import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
+import { StatusBadge } from '@/components/status-badge'
+import { MyOverview } from '@/components/dashboard/my-overview'
+import { fmtDateTime } from '@/lib/time'
 
 export const metadata: Metadata = { title: 'Tổng quan' }
 
 export default async function DashboardPage() {
   const actor = await requirePageActor()
+  const [mine, mgr, hr] = await Promise.all([myOverview(actor), managerOverview(actor), hrOverview(actor)])
   return (
     <div className="space-y-6">
-      <PageHeader title={`Xin chào, ${actor.name.split(' ').slice(-2).join(' ')}`} description="Tổng quan theo vai trò sẽ hiển thị tại đây." />
+      <PageHeader title={`Xin chào, ${actor.name.split(' ').slice(-2).join(' ')}`} />
+      {hr ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Nhân sự đang làm việc" value={hr.active} href="/employees" />
+          <StatCard label="Yêu cầu thay đổi hồ sơ chờ duyệt" value={hr.profileReqs} href="/profile-requests" />
+          <StatCard
+            label="Lần nhập chấm công gần nhất"
+            value={hr.lastImport ? <StatusBadge entity="import" status={hr.lastImport.status} /> : 'Chưa có'}
+            sub={hr.lastImport ? fmtDateTime(hr.lastImport.createdAt) : undefined}
+            href={hr.lastImport ? `/attendance/imports/${hr.lastImport.id}` : '/attendance/imports'}
+          />
+        </div>
+      ) : null}
+      {mgr ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard label="Việc chờ duyệt" value={mgr.pending} href="/inbox" />
+            <StatCard label="Lượt trễ tháng này của đơn vị" value={mgr.lateCount} href="/team/attendance" />
+            <StatCard label="Người đang bị cảnh báo" value={mgr.warnedCount} href="/team/warnings" />
+          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Top đi trễ tháng này</CardTitle>
+              <Link href="/team/attendance" className="text-sm text-primary hover:underline">
+                Xem tất cả
+              </Link>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Nhân viên</TH>
+                    <TH>Đơn vị</TH>
+                    <TH className="text-right">Số lượt</TH>
+                    <TH className="text-right">Lượt tính ngưỡng</TH>
+                    <TH>Mức cảnh báo</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {mgr.top.length === 0 ? <EmptyRow colSpan={5}>Chưa có lượt đi trễ nào trong tháng.</EmptyRow> : null}
+                  {mgr.top.map((r) => (
+                    <TR key={r.employee.id}>
+                      <TD>
+                        <Link href={`/team/attendance?employee=${r.employee.id}`} className="font-medium text-primary hover:underline">
+                          {r.employee.fullName}
+                        </Link>
+                      </TD>
+                      <TD>{r.employee.orgUnit.name}</TD>
+                      <TD className="text-right tabular-nums">{r.count}</TD>
+                      <TD className="text-right tabular-nums">{r.counted}</TD>
+                      <TD>{r.level ? <StatusBadge entity="warning" status={String(r.level)} /> : '—'}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </div>
+          </Card>
+        </>
+      ) : null}
+      {mine ? <MyOverview data={mine} title={mgr ? 'Việc của tôi' : 'Việc cần làm'} /> : null}
     </div>
   )
 }
