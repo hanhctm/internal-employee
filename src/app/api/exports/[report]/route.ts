@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError } from '@/server/actor'
 import { exportEmployees, type EmployeeFilter } from '@/server/services/employees'
 import { exportOrgMembers } from '@/server/services/memberships'
 import { teamAttendance } from '@/server/services/attendance'
+import { ratingExportRows } from '@/server/services/ratings'
 import { audit } from '@/server/audit'
 import { sheetBuffer, xlsxResponse } from '@/server/excel'
 import { EMPLOYEE_STATUS_LABEL, GENDER_LABEL } from '@/lib/constants'
@@ -107,6 +108,34 @@ export async function GET(request: Request, ctx: { params: Promise<{ report: str
         rows,
       })
       return xlsxResponse(buf, `cham-cong-${month}.xlsx`)
+    }
+    if (report === 'ratings') {
+      const month = sp.get('month') ?? ''
+      if (!/^\d{4}-\d{2}$/.test(month)) return Response.json({ error: 'Tháng không hợp lệ.' }, { status: 400 })
+      const { period, rows } = await ratingExportRows(actor, month)
+      await audit(actor, 'export.ratings', { type: 'rating_period', id: period.id }, { after: { rows: rows.length } })
+      type R = (typeof rows)[number]
+      const mm = month.split('-').reverse().join('/')
+      const buf = await sheetBuffer<R>({
+        sheet: 'Xếp loại',
+        title: `Bảng xếp loại tháng ${mm}${period.status === 'CLOSED' ? '' : ' (kỳ chưa chốt)'}`,
+        columns: [
+          { header: 'STT', width: 6, value: (_r, i) => i + 1 },
+          { header: 'Mã NV', width: 12, value: (r) => r.employee.code },
+          { header: 'Họ tên', width: 26, value: (r) => r.employee.fullName },
+          { header: 'Đơn vị', width: 28, value: (r) => r.orgUnit.name },
+          { header: 'Chức vụ', width: 22, value: (r) => r.employee.position },
+          { header: 'Ngày công', width: 10, value: (r) => (r.suggestionReasons as { workDays?: number }).workDays ?? null },
+          { header: 'Lượt trễ tính ngưỡng', width: 12, value: (r) => (r.suggestionReasons as { lateCounted?: number }).lateCounted ?? null },
+          { header: 'Vắng không phép', width: 11, value: (r) => (r.suggestionReasons as { absentDays?: number }).absentDays ?? null },
+          { header: 'Gợi ý', width: 8, value: (r) => r.suggestedGrade },
+          { header: 'Xếp loại', width: 9, value: (r) => r.grade },
+          { header: 'Nhận xét', width: 40, value: (r) => r.comment },
+          { header: 'Người xếp loại', width: 24, value: (r) => r.rater.fullName },
+        ],
+        rows,
+      })
+      return xlsxResponse(buf, `xep-loai-${month}.xlsx`)
     }
     return Response.json({ error: 'Báo cáo không tồn tại.' }, { status: 404 })
   } catch (e) {

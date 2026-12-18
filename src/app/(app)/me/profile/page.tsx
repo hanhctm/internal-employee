@@ -7,6 +7,8 @@ import { Card, CardTitle } from '@/components/ui/card'
 import { LinkTabs } from '@/components/ui/tabs'
 import { DependentsSection, EmptyTab, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
 import { ContactForm } from '@/components/employees/contact-form'
+import { RatingHistory } from '@/components/ratings/rating-history'
+import { employeeRatings } from '@/server/services/ratings'
 import { str, type SearchParams } from '@/lib/url'
 
 export const metadata: Metadata = { title: 'Hồ sơ của tôi' }
@@ -73,7 +75,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
       {tab === 'unions' ? <UnionsSection actor={actor} employeeId={id} gender={e.gender} mode="view" /> : null}
       {tab === 'trips' ? <EmptyTab text="Bạn chưa có chuyến công tác nước ngoài." /> : null}
       {tab === 'awards' ? <EmptyTab text="Chưa có thành tích, khen thưởng." /> : null}
-      {tab === 'ratings' ? <EmptyTab text="Chưa có kết quả xếp loại đã chốt." /> : null}
+      {tab === 'ratings' ? <RatingHistory items={await employeeRatings(id)} /> : null}
     </div>
   )
 }

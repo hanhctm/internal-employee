@@ -7,7 +7,7 @@ import { Card, CardHeader, CardTitle, StatCard } from '@/components/ui/card'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { StatusBadge } from '@/components/status-badge'
 import { MyOverview } from '@/components/dashboard/my-overview'
-import { fmtDateTime } from '@/lib/time'
+import { fmtDateKey, fmtDateTime, fmtMonth } from '@/lib/time'
 
 export const metadata: Metadata = { title: 'Tổng quan' }
 
@@ -27,14 +27,28 @@ export default async function DashboardPage() {
             sub={hr.lastImport ? fmtDateTime(hr.lastImport.createdAt) : undefined}
             href={hr.lastImport ? `/attendance/imports/${hr.lastImport.id}` : '/attendance/imports'}
           />
+          <StatCard
+            label={hr.period ? `Kỳ xếp loại ${fmtMonth(hr.period.month)}` : 'Kỳ xếp loại đang mở'}
+            value={hr.period ? `${hr.period.submitted}/${hr.period.raters}` : 'Không có'}
+            sub={hr.period ? `bộ phận đã nộp · hạn ${fmtDateKey(hr.period.dueOn)}` : 'Kỳ mới mở ngày 1 hằng tháng'}
+            href={hr.period ? `/ratings/${hr.period.month}` : '/ratings'}
+          />
         </div>
       ) : null}
       {mgr ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={mgr.rating ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-3 sm:grid-cols-3'}>
             <StatCard label="Việc chờ duyệt" value={mgr.pending} href="/inbox" />
             <StatCard label="Lượt trễ tháng này của đơn vị" value={mgr.lateCount} href="/team/attendance" />
             <StatCard label="Người đang bị cảnh báo" value={mgr.warnedCount} href="/team/warnings" />
+            {mgr.rating ? (
+              <StatCard
+                label={`Xếp loại tháng ${fmtMonth(mgr.rating.month)}`}
+                value={`${mgr.rating.rated}/${mgr.rating.total}`}
+                sub={mgr.rating.submitted ? 'Đã nộp' : 'Chưa nộp'}
+                href={`/ratings/${mgr.rating.month}`}
+              />
+            ) : null}
           </div>
           <Card>
             <CardHeader>

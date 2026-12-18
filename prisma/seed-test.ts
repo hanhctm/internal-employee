@@ -337,6 +337,20 @@ export async function seedTestData(defaultShiftId: string) {
     }
   }
 
+  // Xếp loại: kỳ 10/2026 đã chốt (lịch sử hồ sơ), kỳ 11/2026 đang mở (thử bảng xếp loại)
+  {
+    const { loadActor } = await import('../src/server/actor')
+    const { openRatingPeriod, closePeriod } = await import('../src/server/services/ratings')
+    const prev2 = addMonthsKey(today, -2).slice(0, 7)
+    const prev1 = addMonthsKey(today, -1).slice(0, 7)
+    await openRatingPeriod(prev2)
+    const old = await db.ratingPeriod.findFirstOrThrow({ where: { month: dbDate(`${prev2}-01`) } })
+    await db.monthlyRating.updateMany({ where: { periodId: old.id, employeeId: emp.nv01 }, data: { grade: 'B', comment: 'Hoàn thành nhiệm vụ, cần chủ động hơn trong phối hợp.', ratedAt: new Date() } })
+    const hrUser = await db.user.findFirstOrThrow({ where: { email: 'hr@donvi.vn' } })
+    await closePeriod((await loadActor(hrUser.id))!, { month: prev2, force: true, note: 'Dữ liệu mẫu: chốt kỳ cũ theo gợi ý.' })
+    await openRatingPeriod(prev1)
+  }
+
   console.info(`✓ Dữ liệu test: ${UNITS.length} đơn vị, ${SEATS.length} nhân viên, ${punches.length} lượt chấm công (${rangeFrom} → ${rangeTo}), ${stats.newLateIncidents} lượt trễ, ${stats.emailsQueued} mail giải trình`)
   console.info(`  Tài khoản: leader / hr / hr2 / manager / manager2 / admin / nv01…nv24 @donvi.vn — mật khẩu ${TEST_PASSWORD}`)
 }

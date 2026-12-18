@@ -5,6 +5,7 @@ import { processAttendanceImport } from '@/server/services/attendance-import'
 import { explanationSweep } from '@/server/services/late'
 import { reconcileOverdueMakeup } from '@/server/services/makeup'
 import { evaluateWarnings } from '@/server/services/warnings'
+import { openRatingPeriod, ratingReminders } from '@/server/services/ratings'
 
 type Handler = (jobs: { data: unknown }[]) => Promise<unknown>
 
@@ -46,6 +47,19 @@ export function registerBusinessHandlers(handlers: Map<QueueName, { handler: Han
     handler: async () => {
       const n = await reconcileOverdueMakeup()
       logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}`)
+    },
+  })
+  // Ngày 1, 00:05: mở kỳ xếp loại tháng trước (idempotent)
+  handlers.set(QUEUES.openRatingPeriod, {
+    handler: async () => {
+      const r = await openRatingPeriod()
+      logInfo('worker/open-rating-period', `${r.created} dòng, ${r.mails} mail, bỏ qua ${r.skipped.length}`)
+    },
+  })
+  handlers.set(QUEUES.ratingReminders, {
+    handler: async () => {
+      const n = await ratingReminders()
+      logInfo('worker/rating-reminders', `${n} mail nhắc`)
     },
   })
 }

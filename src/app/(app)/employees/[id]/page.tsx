@@ -14,6 +14,8 @@ import { AttendanceTab } from '@/components/attendance/attendance-tab'
 import { DependentsSection, EmptyTab, HistorySection, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
 import { EmployeeForm } from '@/components/employees/employee-form'
 import { MarkLeftDialog } from '@/components/employees/profile-actions'
+import { RatingHistory } from '@/components/ratings/rating-history'
+import { employeeRatings } from '@/server/services/ratings'
 import { dateKeyOfDbDate } from '@/lib/time'
 import { pageOf, str, type SearchParams } from '@/lib/url'
 
@@ -105,7 +107,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       {tab === 'unions' ? <UnionsSection actor={actor} employeeId={id} gender={e.gender} mode={mode} /> : null}
       {tab === 'trips' ? <EmptyTab text="Chưa có chuyến công tác nước ngoài." /> : null}
       {tab === 'awards' ? <EmptyTab text="Chưa có thành tích, khen thưởng." /> : null}
-      {tab === 'ratings' ? <EmptyTab text="Chưa có kết quả xếp loại đã chốt." /> : null}
+      {tab === 'ratings' ? <RatingHistory items={await employeeRatings(id)} /> : null}
       {tab === 'attendance' ? <AttendanceTab actor={actor} employeeId={id} month={str(sp.month)} /> : null}
       {tab === 'history' ? <HistorySection actor={actor} employeeId={id} page={pageOf(sp.page)} hrefFor={(pg) => `/employees/${id}?tab=history&page=${pg}`} /> : null}
     </div>

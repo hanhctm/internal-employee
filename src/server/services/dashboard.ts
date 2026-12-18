@@ -5,35 +5,45 @@ import { profileWarnings } from './employees'
 import { myMonthStats, myPendingLates } from './attendance'
 import { inboxCount } from './inbox'
 import { getRules } from './rules'
-import { dateKeyOfDbDate, dbDate, monthRange, todayKey } from '@/lib/time'
+import { employeeRatings, openPeriodProgress } from './ratings'
+import { dateKeyOfDbDate, dbDate, fmtDateKey, fmtMonth, monthRange, todayKey } from '@/lib/time'
 
-export type TodoItem = { kind: 'late' | 'makeup' | 'trip' | 'profile'; title: string; detail?: string; href: string; dueAt?: Date }
+export type TodoItem = { kind: 'late' | 'makeup' | 'trip' | 'profile' | 'rating'; title: string; detail?: string; href: string; dueAt?: Date }
 
 /** Khối “Việc cần làm” + thẻ số liệu tháng của chính mình (App Flow 4). */
 export async function myOverview(actor: Actor) {
   const me = actor.employeeId
   if (!me) return null
   const month = todayKey().slice(0, 7)
-  const [lates, makeups, trips, emp, stats, rules] = await Promise.all([
+  const [lates, makeups, trips, emp, stats, rules, lastRating, period] = await Promise.all([
     myPendingLates(me),
     db.makeupRequest.findMany({ where: { employeeId: me, status: 'NEEDS_INFO' }, select: { id: true } }),
     db.tripMember.findMany({ where: { employeeId: me, reportSubmittedAt: null, trip: { status: 'RETURNED' } }, select: { trip: { select: { id: true, purpose: true } } } }),
     db.employee.findUnique({ where: { id: me }, select: { phone: true, emailPersonal: true, socialInsuranceNo: true, identity: { select: { cccdExpiryDate: true } } } }),
     myMonthStats(me, month),
     getRules(),
+    employeeRatings(me, 1),
+    hasRole(actor, 'MANAGER', 'LEADER') ? openPeriodProgress(me) : null,
   ])
   const todo: TodoItem[] = [
     ...lates.map((l) => ({ kind: 'late' as const, title: `Giải trình đi trễ ngày ${dateKeyOfDbDate(l.workDate).split('-').reverse().join('/')}`, detail: `${l.minutesLate} phút`, href: `/me/late/${l.id}`, dueAt: l.explanationDueAt })),
     ...makeups.map((m) => ({ kind: 'makeup' as const, title: 'Đăng ký công bù cần bổ sung', href: `/me/makeup/${m.id}` })),
     ...trips.map((t) => ({ kind: 'trip' as const, title: 'Nộp báo cáo sau chuyến công tác', detail: t.trip.purpose, href: '/me/trips' })),
   ]
+  if (period?.mine && !period.mine.submitted)
+    todo.push({
+      kind: 'rating',
+      title: `Xếp loại tháng ${fmtMonth(period.month)}`,
+      detail: `Đã xếp ${period.mine.rated}/${period.mine.total} · hạn ${fmtDateKey(period.dueOn)}`,
+      href: `/ratings/${period.month}`,
+    })
   if (emp) {
     const w = profileWarnings(emp, emp.identity)
     if (w.missing.length) todo.push({ kind: 'profile', title: 'Hồ sơ còn thiếu thông tin', detail: w.missing.join(', '), href: '/me/profile' })
     if (w.cccdExpiring) todo.push({ kind: 'profile', title: w.cccdExpired ? 'CCCD đã hết hạn' : 'CCCD sắp hết hạn', detail: w.cccdExpiring.split('-').reverse().join('/'), href: '/me/profile?tab=identity' })
   }
   const level1 = rules.warningLevels.find((l) => l.level === 1)?.minCounted ?? 3
-  return { todo, stats: { ...stats, level1, leftBeforeWarning: Math.max(0, level1 - stats.counted) } }
+  return { todo, stats: { ...stats, level1, leftBeforeWarning: Math.max(0, level1 - stats.counted) }, lastRating: lastRating[0] ?? null }
 }
 
 /** Tổng quan quản lý (App Flow 5): việc chờ duyệt, lượt trễ đơn vị, người bị cảnh báo, top đi trễ. */
@@ -49,6 +59,7 @@ export async function managerOverview(actor: Actor) {
     db.lateIncident.groupBy({ by: ['employeeId'], where: inMonth, _count: true, orderBy: { _count: { employeeId: 'desc' } }, take: 5 }),
   ])
   const ids = grouped.map((g) => g.employeeId)
+  const rating = actor.employeeId ? await openPeriodProgress(actor.employeeId) : null
   const [emps, counted, levels] = await Promise.all([
     db.employee.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, fullName: true, orgUnit: { select: { name: true } } } }),
     db.lateIncident.groupBy({ by: ['employeeId'], where: { ...inMonth, employeeId: { in: ids }, status: { in: [...COUNTS_TOWARD_THRESHOLD] } }, _count: true }),
@@ -61,16 +72,18 @@ export async function managerOverview(actor: Actor) {
     pending,
     lateCount,
     warnedCount: warned.length,
+    rating: rating?.mine ? { month: rating.month, status: rating.status, ...rating.mine } : null,
     top: grouped.map((g) => ({ employee: byId.get(g.employeeId)!, count: g._count, counted: c.get(g.employeeId) ?? 0, level: lv.get(g.employeeId) ?? 0 })).filter((r) => r.employee),
   }
 }
 
 export async function hrOverview(actor: Actor) {
   if (!hasRole(actor, 'HR', 'LEADER')) return null
-  const [active, profileReqs, last] = await Promise.all([
+  const [active, profileReqs, last, period] = await Promise.all([
     db.employee.count({ where: { status: 'ACTIVE' } }),
     db.profileChangeRequest.count({ where: { status: 'PENDING' } }),
     db.attendanceImport.findFirst({ orderBy: { createdAt: 'desc' }, select: { id: true, status: true, createdAt: true, dateTo: true } }),
+    openPeriodProgress(null),
   ])
-  return { active, profileReqs, lastImport: last }
+  return { active, profileReqs, lastImport: last, period }
 }

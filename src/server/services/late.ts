@@ -10,6 +10,7 @@ import { addWorkingDays } from '@/server/rules/working-days'
 import { minutesLate as calcMinutesLate } from '@/server/rules/late'
 import { getRulesAt } from './rules'
 import { evaluateWarningsFor } from './warnings'
+import { recomputeSuggestions } from './ratings'
 import { loadHolidayMap, loadShifts, shiftResolver } from './attendance-engine'
 import { LATE_STATUS_LABEL } from '@/lib/constants'
 import type { ExplanationInput } from '@/lib/schemas/attendance'
@@ -25,6 +26,8 @@ export async function lateStatusChanged(changes: { employeeId: string; workDate:
   if (!changes.length) return
   // Đánh giá ngưỡng ngay (không qua hàng đợi) để kết quả nhất quán ngay sau thao tác
   await evaluateWarningsFor(changes)
+  // Kỳ xếp loại còn mở → tính lại gợi ý (Backend Schema 6.7)
+  await recomputeSuggestions(changes)
   for (const h of hooks) await h(changes)
 }
 

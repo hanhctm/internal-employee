@@ -1,15 +1,16 @@
 import Link from 'next/link'
-import { AlarmClock, ChevronRight, FileWarning, Plane, RefreshCcw } from 'lucide-react'
+import { AlarmClock, ChevronRight, ClipboardCheck, FileWarning, Plane, RefreshCcw } from 'lucide-react'
 import type { myOverview } from '@/server/services/dashboard'
 import { Card, CardHeader, CardTitle, StatCard } from '@/components/ui/card'
 import { Countdown } from '@/components/attendance/countdown'
-import { fmtDeadline } from '@/lib/time'
+import { GradeBadge } from '@/components/status-badge'
+import { fmtDeadline, fmtMonth } from '@/lib/time'
 
-const ICON = { late: AlarmClock, makeup: RefreshCcw, trip: Plane, profile: FileWarning }
+const ICON = { late: AlarmClock, makeup: RefreshCcw, trip: Plane, profile: FileWarning, rating: ClipboardCheck }
 
 /** “Việc cần làm” + thẻ số liệu tháng này (nhân viên; quản lý cũng có khối này). */
 export function MyOverview({ data, title = 'Việc cần làm' }: { data: NonNullable<Awaited<ReturnType<typeof myOverview>>>; title?: string }) {
-  const { todo, stats } = data
+  const { todo, stats, lastRating } = data
   return (
     <div className="space-y-4">
       <Card>
@@ -58,7 +59,12 @@ export function MyOverview({ data, title = 'Việc cần làm' }: { data: NonNul
           href="/me/attendance"
         />
         <StatCard label="Tổng phút trễ" value={stats.lateMinutes} sub="Tính cả lượt đã được chấp nhận" href="/me/attendance" />
-        <StatCard label="Xếp loại gần nhất" value="Chưa có" sub="Kết quả hiện sau khi HR chốt kỳ" />
+        <StatCard
+          label="Xếp loại gần nhất"
+          value={lastRating ? <GradeBadge grade={lastRating.grade} /> : 'Chưa có'}
+          sub={lastRating ? `Tháng ${fmtMonth(lastRating.month)} · xem 12 tháng` : 'Kết quả hiện sau khi HR chốt kỳ'}
+          href={lastRating ? '/me/profile?tab=ratings' : undefined}
+        />
         <StatCard label="Danh hiệu gần nhất" value="Chưa có" />
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Lượt tính ngưỡng so với cảnh báo mức 1" aria-valuemin={0} aria-valuemax={stats.level1} aria-valuenow={Math.min(stats.counted, stats.level1)}>

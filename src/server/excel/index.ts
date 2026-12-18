@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 
-export type Column<T> = { header: string; width?: number; value: (row: T) => string | number | Date | null | undefined; date?: boolean }
+export type Column<T> = { header: string; width?: number; value: (row: T, index: number) => string | number | Date | null | undefined; date?: boolean }
 
 /** Bảng Excel có định dạng (Tech Stack 5): header in đậm, độ rộng cột, freeze pane. */
 export async function sheetBuffer<T>(opts: { sheet: string; title?: string; columns: Column<T>[]; rows: T[] }): Promise<Buffer> {
@@ -21,7 +21,7 @@ export async function sheetBuffer<T>(opts: { sheet: string; title?: string; colu
     col.width = c.width ?? 16
     if (c.date) col.numFmt = 'dd/mm/yyyy'
   })
-  for (const r of opts.rows) ws.addRow(opts.columns.map((c) => c.value(r) ?? null))
+  opts.rows.forEach((r, i) => ws.addRow(opts.columns.map((c) => c.value(r, i) ?? null)))
   ws.views = [{ state: 'frozen', ySplit: start }]
   ws.autoFilter = { from: { row: start, column: 1 }, to: { row: start, column: opts.columns.length } }
   return Buffer.from(await wb.xlsx.writeBuffer())
