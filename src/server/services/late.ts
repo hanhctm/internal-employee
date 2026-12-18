@@ -9,6 +9,7 @@ import { transition, type LateStatus } from '@/server/rules/late-status'
 import { addWorkingDays } from '@/server/rules/working-days'
 import { minutesLate as calcMinutesLate } from '@/server/rules/late'
 import { getRulesAt } from './rules'
+import { evaluateWarningsFor } from './warnings'
 import { loadHolidayMap, loadShifts, shiftResolver } from './attendance-engine'
 import { LATE_STATUS_LABEL } from '@/lib/constants'
 import type { ExplanationInput } from '@/lib/schemas/attendance'
@@ -22,6 +23,8 @@ export function onLateStatusChanged(h: LateChangeHook) {
 }
 export async function lateStatusChanged(changes: { employeeId: string; workDate: DateKey }[]) {
   if (!changes.length) return
+  // Đánh giá ngưỡng ngay (không qua hàng đợi) để kết quả nhất quán ngay sau thao tác
+  await evaluateWarningsFor(changes)
   for (const h of hooks) await h(changes)
 }
 
@@ -108,11 +111,12 @@ export async function getMyLate(actor: Actor, id: string) {
   const r = await db.lateIncident.findUnique({ where: { id }, select: incidentSelect })
   if (!r) throw new NotFoundError('Không tìm thấy lượt đi trễ.')
   if (r.employeeId !== actor.employeeId) throw new ForbiddenError()
-  const [nth, reasons, evidence, decider] = await Promise.all([
+  const [nth, reasons, evidence, decider, makeup] = await Promise.all([
     nthInMonth(r.employeeId, r.workDate),
     lateReasons(),
     fileMeta(actor, r.explanation?.evidenceFileId),
     r.explanation?.decidedBy ? db.user.findUnique({ where: { id: r.explanation.decidedBy }, select: { name: true } }) : null,
+    db.makeupTarget.findFirst({ where: { lateIncidentId: r.id }, select: { makeupRequestId: true } }),
   ])
   return {
     ...r,
@@ -121,6 +125,7 @@ export async function getMyLate(actor: Actor, id: string) {
     reasons,
     evidence,
     deciderName: decider?.name ?? null,
+    makeupRequestId: makeup?.makeupRequestId ?? null,
     overdue: r.status === 'PENDING' && r.explanationDueAt <= new Date(),
     canEdit: (r.status === 'PENDING' && r.explanationDueAt > new Date()) || r.status === 'SUBMITTED',
     actualInHHmm: r.explanation?.actualInTime ? hhmmOfDbTime(r.explanation.actualInTime) : '',

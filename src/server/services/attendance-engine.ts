@@ -88,7 +88,7 @@ export async function shiftResolver(employees: { id: string; orgUnitPath: string
 }
 
 /** Người duyệt cho nhiều nhân viên, tính trong bộ nhớ (cùng quy tắc resolveApprover). */
-async function approverResolver(rules: RuleSet) {
+export async function approverResolver(rules: RuleSet) {
   const units = await db.orgUnit.findMany({ select: { id: true, managerEmployeeId: true } })
   const byId = new Map(units.map((u) => [u.id, u]))
   return (employeeId: string, unitPath: string) => {
@@ -97,6 +97,12 @@ async function approverResolver(rules: RuleSet) {
       .filter((u): u is NonNullable<typeof u> => Boolean(u))
     return pickApprover(employeeId, chain, rules.topApproverEmployeeId ?? null)
   }
+}
+
+/** Quản lý trực tiếp hiện tại của một nhân viên (Backend Schema 4.3); null nếu không xác định được. */
+export async function resolveApproverFor(employeeId: string): Promise<string | null> {
+  const [rules, emp] = await Promise.all([getRulesAt(), db.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { orgUnit: { select: { path: true } } } })])
+  return (await approverResolver(rules))(employeeId, emp.orgUnit.path)
 }
 
 /** Hạn giải trình = now + n ngày làm việc theo ca của nhân viên (Backend Schema 6.5). */

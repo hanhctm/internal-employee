@@ -305,6 +305,37 @@ export async function seedTestData(defaultShiftId: string) {
   await explain('nv02', 1)
   await explain('nv02', 1, { decide: 'REJECTED' })
   await explain('nv02', 1, { expire: true })
+  // nv15: 3 lượt không giải trình → cảnh báo mức 1 (thử /team/warnings, mail late-warning)
+  await explain('nv15', 3, { expire: true })
+  const { evaluateWarnings } = await import('../src/server/services/warnings')
+  for (const id of Object.values(emp)) for (const ym of new Set([rangeFrom.slice(0, 7), rangeTo.slice(0, 7)])) await evaluateWarnings(id, ym)
+
+  // nv21: một đăng ký công bù chờ manager2 duyệt (thử hộp việc → Công bù)
+  {
+    const { loadActor } = await import('../src/server/actor')
+    const storage = await import('../src/server/storage')
+    const { createMakeupRequest } = await import('../src/server/services/makeup')
+    const u = await db.user.findFirstOrThrow({ where: { employeeId: emp.nv21 } })
+    const late = await db.lateIncident.findFirst({ where: { employeeId: emp.nv21!, status: 'PENDING' }, orderBy: { workDate: 'desc' } })
+    if (late) {
+      const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+      const fileId = crypto.randomUUID()
+      const key = `makeup-plan/${today.slice(0, 4)}/${today.slice(5, 7)}/${fileId}.pdf`
+      await storage.put(key, pdf)
+      await db.file.create({ data: { id: fileId, storageKey: key, originalName: 'ke-hoach-lam-bu.pdf', mimeType: 'application/pdf', sizeBytes: pdf.length, sha256: '0'.repeat(64), category: 'makeup-plan', uploadedBy: u.id } })
+      // Đội Khai thác làm cả Thứ 7 → bù vào Chủ nhật
+      let sun = addDaysKey(today, 1)
+      while (isoWeekday(sun) !== 7) sun = addDaysKey(sun, 1)
+      const actor = (await loadActor(u.id))!
+      await createMakeupRequest(actor, {
+        lateIds: [late.id],
+        extras: [],
+        sessions: [{ date: sun, start: '08:00', end: '10:00' }],
+        workDescription: 'Sắp xếp lại kho bãi khu B và cập nhật sổ theo dõi xe nâng.',
+        planFileId: fileId,
+      })
+    }
+  }
 
   console.info(`✓ Dữ liệu test: ${UNITS.length} đơn vị, ${SEATS.length} nhân viên, ${punches.length} lượt chấm công (${rangeFrom} → ${rangeTo}), ${stats.newLateIncidents} lượt trễ, ${stats.emailsQueued} mail giải trình`)
   console.info(`  Tài khoản: leader / hr / hr2 / manager / manager2 / admin / nv01…nv24 @donvi.vn — mật khẩu ${TEST_PASSWORD}`)

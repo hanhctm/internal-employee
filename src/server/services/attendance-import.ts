@@ -5,6 +5,7 @@ import * as storage from '@/server/storage'
 import { DEFAULT_MAPPING, mappingConfigSchema, parseAttendanceFile, type MappingConfig, type PunchRow } from '@/server/excel/attendance'
 import { notifyNewIncidents, lateStatusChanged } from './late'
 import { recomputeAttendance } from './attendance-engine'
+import { reconcileMakeupForImport } from './makeup'
 import { getRulesAt } from './rules'
 import type { AttendanceImportInput } from '@/lib/schemas/attendance'
 import { dateKeyOf, dateKeyOfDbDate, dbDate, todayKey, type DateKey } from '@/lib/time'
@@ -246,6 +247,11 @@ async function runImport(imp: { id: string; fileId: string | null; mappingId: st
   stats.cancelledIncidents = res.cancelledIncidentIds.length
   stats.warnings = res.warnings.slice(0, 100)
   stats.emailsQueued = await notifyNewIncidents(res.newIncidentIds)
+  if (list.length) {
+    const from = list.reduce((m, t) => (t.from < m ? t.from : m), list[0]!.from)
+    const to = list.reduce((m, t) => (t.to > m ? t.to : m), list[0]!.to)
+    stats.makeupReconciled = await reconcileMakeupForImport(list.map((t) => t.employeeId), from, to)
+  }
   if (res.cancelledIncidentIds.length) {
     const c = await db.lateIncident.findMany({ where: { id: { in: res.cancelledIncidentIds } }, select: { employeeId: true, workDate: true } })
     await lateStatusChanged(c.map((x) => ({ employeeId: x.employeeId, workDate: dateKeyOfDbDate(x.workDate) })))

@@ -12,6 +12,7 @@ import { useAction } from '@/components/use-action'
 import { ReviewBody } from '@/components/employees/request-review'
 import { reviewLateAction } from '@/server/actions/attendance'
 import { LateReviewBody } from './late-review'
+import { MakeupReviewBody } from '@/components/makeup/makeup-review'
 import { fmtDateTime, fmtRelative } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +46,7 @@ export function InboxTable({ rows }: { rows: InboxRow[] }) {
   // Xử lý xong → mở mục kế tiếp (App Flow 5)
   const openNext = () => {
     const i = rows.findIndex((r) => r.key === open)
-    const nextRow = rows.slice(i + 1).find((r) => r.type !== 'makeup') ?? rows.slice(0, Math.max(0, i)).find((r) => r.type !== 'makeup')
+    const nextRow = rows[i + 1] ?? rows.slice(0, Math.max(0, i))[0]
     go(nextRow ? nextRow.key : null)
   }
 
@@ -123,16 +124,19 @@ export function InboxTable({ rows }: { rows: InboxRow[] }) {
                 </TD>
                 <TD className="tabular-nums">{r.related}</TD>
                 <TD>{r.summary}</TD>
-                <TD title={fmtDateTime(new Date(r.submittedAt))}>{fmtRelative(new Date(r.submittedAt))}</TD>
+                <TD title={fmtDateTime(new Date(r.submittedAt))} suppressHydrationWarning>
+                  {fmtRelative(new Date(r.submittedAt))}
+                </TD>
                 <TD className={cn('text-right tabular-nums', r.waitingDays > 3 && 'font-semibold text-danger-foreground')}>{r.waitingDays}</TD>
               </TR>
             ))}
           </TBody>
         </Table>
       </div>
-      <Sheet open={!!open && (type === 'late' || type === 'profile')} onOpenChange={(o) => !o && go(null)}>
+      <Sheet open={!!open && (type === 'late' || type === 'profile' || type === 'makeup')} onOpenChange={(o) => !o && go(null)}>
         <SheetContent side="right" className="sm:w-[640px]">
           {id && type === 'late' ? <LateReviewBody key={open} id={id} onDone={openNext} /> : null}
+          {id && type === 'makeup' ? <MakeupReviewBody key={open} id={id} onDone={openNext} /> : null}
           {id && type === 'profile' ? <ReviewBody key={open} id={id} close={() => go(null)} onDone={openNext} /> : null}
         </SheetContent>
       </Sheet>

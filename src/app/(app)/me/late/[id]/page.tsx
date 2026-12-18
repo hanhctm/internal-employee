@@ -77,7 +77,19 @@ export default async function LatePage({ params }: { params: Promise<{ id: strin
         </Alert>
       ) : null}
       {r.status === 'CANCELLED' ? <Alert tone="info">Lượt trễ đã được hủy (nghỉ có phép, công tác hoặc dữ liệu chấm công được cập nhật). Không cần giải trình.</Alert> : null}
-      {r.status === 'MAKEUP_PENDING' || r.status === 'MADE_UP' ? <Alert tone="info">Lượt trễ này đang được xử lý qua đăng ký công bù.</Alert> : null}
+      {r.status === 'MAKEUP_PENDING' || r.status === 'MADE_UP' ? (
+        <Alert tone={r.status === 'MADE_UP' ? 'success' : 'info'}>
+          {r.status === 'MADE_UP' ? 'Lượt trễ này đã được bù đủ giờ, không tính vào ngưỡng cảnh báo.' : 'Lượt trễ này đang được xử lý qua đăng ký công bù; hạn giải trình tạm dừng.'}
+          {r.makeupRequestId ? (
+            <>
+              {' '}
+              <Link href={`/me/makeup/${r.makeupRequestId}`} className="font-medium underline">
+                Xem đăng ký công bù
+              </Link>
+            </>
+          ) : null}
+        </Alert>
+      ) : null}
 
       {r.status === 'PENDING' && !r.overdue ? (
         <Card className="p-4 sm:p-5">

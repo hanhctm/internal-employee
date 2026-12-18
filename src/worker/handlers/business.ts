@@ -3,6 +3,8 @@ import { QUEUES, type QueueName } from '@/server/jobs'
 import { logInfo } from '@/server/log'
 import { processAttendanceImport } from '@/server/services/attendance-import'
 import { explanationSweep } from '@/server/services/late'
+import { reconcileOverdueMakeup } from '@/server/services/makeup'
+import { evaluateWarnings } from '@/server/services/warnings'
 
 type Handler = (jobs: { data: unknown }[]) => Promise<unknown>
 
@@ -22,6 +24,28 @@ export function registerBusinessHandlers(handlers: Map<QueueName, { handler: Han
     handler: async () => {
       const r = await explanationSweep()
       if (r.expired || r.reminded) logInfo('worker/explanation-sweep', `expired=${r.expired} reminded=${r.reminded}`)
+    },
+  })
+  // Đánh giá lại ngưỡng cảnh báo theo yêu cầu (bình thường đã chạy ngay sau mỗi chuyển trạng thái)
+  handlers.set(QUEUES.evaluateLateWarnings, {
+    handler: async (jobs) => {
+      for (const j of jobs) {
+        const { employeeId, month } = j.data as { employeeId: string; month: string }
+        await evaluateWarnings(employeeId, month)
+      }
+    },
+  })
+  handlers.set(QUEUES.reconcileMakeup, {
+    handler: async () => {
+      const n = await reconcileOverdueMakeup()
+      if (n) logInfo('worker/reconcile-makeup', `${n} buổi bù đã đối chiếu`)
+    },
+  })
+  // daily-alerts (07:00): Phase 7 — đối chiếu buổi bù quá 2 ngày chưa có dữ liệu; các cảnh báo khác bổ sung ở Phase 10
+  handlers.set(QUEUES.dailyAlerts, {
+    handler: async () => {
+      const n = await reconcileOverdueMakeup()
+      logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}`)
     },
   })
 }
