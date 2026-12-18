@@ -11,10 +11,14 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { LinkTabs } from '@/components/ui/tabs'
 import { AttendanceTab } from '@/components/attendance/attendance-tab'
-import { DependentsSection, EmptyTab, HistorySection, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
+import { DependentsSection, HistorySection, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
 import { EmployeeForm } from '@/components/employees/employee-form'
 import { MarkLeftDialog } from '@/components/employees/profile-actions'
 import { RatingHistory } from '@/components/ratings/rating-history'
+import { TripHistory } from '@/components/trips/trip-history'
+import { AwardHistory } from '@/components/awards/award-history'
+import { employeeTrips } from '@/server/services/trips'
+import { employeeAwards } from '@/server/services/awards'
 import { employeeRatings } from '@/server/services/ratings'
 import { dateKeyOfDbDate } from '@/lib/time'
 import { pageOf, str, type SearchParams } from '@/lib/url'
@@ -105,8 +109,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       {tab === 'identity' ? <IdentitySection actor={actor} employeeId={id} mode={mode} /> : null}
       {tab === 'dependents' ? <DependentsSection actor={actor} employeeId={id} mode={mode} /> : null}
       {tab === 'unions' ? <UnionsSection actor={actor} employeeId={id} gender={e.gender} mode={mode} /> : null}
-      {tab === 'trips' ? <EmptyTab text="Chưa có chuyến công tác nước ngoài." /> : null}
-      {tab === 'awards' ? <EmptyTab text="Chưa có thành tích, khen thưởng." /> : null}
+      {tab === 'trips' ? <TripHistory items={await employeeTrips(actor, id)} linkToTrip={actor.roles.has('HR') || actor.roles.has('LEADER')} emptyText="Chưa có chuyến công tác nước ngoài." /> : null}
+      {tab === 'awards' ? <AwardHistory items={await employeeAwards(actor, id)} emptyText="Chưa có thành tích, khen thưởng." /> : null}
       {tab === 'ratings' ? <RatingHistory items={await employeeRatings(id)} /> : null}
       {tab === 'attendance' ? <AttendanceTab actor={actor} employeeId={id} month={str(sp.month)} /> : null}
       {tab === 'history' ? <HistorySection actor={actor} employeeId={id} page={pageOf(sp.page)} hrefFor={(pg) => `/employees/${id}?tab=history&page=${pg}`} /> : null}

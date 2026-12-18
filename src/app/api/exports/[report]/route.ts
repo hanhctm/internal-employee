@@ -4,9 +4,11 @@ import { exportEmployees, type EmployeeFilter } from '@/server/services/employee
 import { exportOrgMembers } from '@/server/services/memberships'
 import { teamAttendance } from '@/server/services/attendance'
 import { ratingExportRows } from '@/server/services/ratings'
+import { tripExportRows, type TripTab } from '@/server/services/trips'
+import { awardExportRows, eligibility } from '@/server/services/awards'
 import { audit } from '@/server/audit'
 import { sheetBuffer, xlsxResponse } from '@/server/excel'
-import { EMPLOYEE_STATUS_LABEL, GENDER_LABEL } from '@/lib/constants'
+import { EMPLOYEE_STATUS_LABEL, GENDER_LABEL, STATUS_LABEL } from '@/lib/constants'
 import { dateKeyOfDbDate, todayKey } from '@/lib/time'
 import { logError } from '@/server/log'
 
@@ -108,6 +110,84 @@ export async function GET(request: Request, ctx: { params: Promise<{ report: str
         rows,
       })
       return xlsxResponse(buf, `cham-cong-${month}.xlsx`)
+    }
+    if (report === 'trips') {
+      const y = Number(sp.get('year'))
+      const tab = (['ongoing', 'upcoming', 'unreported', 'all'].includes(sp.get('tab') ?? '') ? sp.get('tab') : 'all') as TripTab
+      const rows = await tripExportRows(actor, { tab, year: y >= 2000 && y <= 2100 ? y : undefined })
+      await audit(actor, 'export.trips', { type: 'report', id: 'trips' }, { after: { rows: rows.length, tab, year: y || null } })
+      type R = (typeof rows)[number]
+      const buf = await sheetBuffer<R>({
+        sheet: 'Công tác',
+        title: `Sổ công tác nước ngoài${y ? ` năm ${y}` : ''} — xuất ngày ${todayKey().split('-').reverse().join('/')}`,
+        columns: [
+          { header: 'Số quyết định', width: 16, value: (r) => r.trip.decisionNo },
+          { header: 'Ngày QĐ', width: 12, date: true, value: (r) => excelDate(r.trip.decisionDate) },
+          { header: 'Mã NV', width: 12, value: (r) => r.employee.code },
+          { header: 'Họ tên', width: 26, value: (r) => r.employee.fullName },
+          { header: 'Đơn vị', width: 26, value: (r) => r.employee.orgUnit.name },
+          { header: 'Trưởng đoàn', width: 10, value: (r) => (r.isLeader ? 'x' : null) },
+          { header: 'Quốc gia', width: 22, value: (r) => r.trip.countries.map((c) => c.country.nameVi).join(', ') },
+          { header: 'Mục đích', width: 36, value: (r) => r.trip.purpose },
+          { header: 'Đơn vị mời', width: 24, value: (r) => r.trip.hostOrganization },
+          { header: 'Ngày đi', width: 12, date: true, value: (r) => excelDate(r.trip.departOn) },
+          { header: 'Ngày về', width: 12, date: true, value: (r) => excelDate(r.trip.actualReturnOn ?? r.trip.returnOn) },
+          { header: 'Nguồn kinh phí', width: 18, value: (r) => r.trip.fundingSource },
+          { header: 'Trạng thái', width: 16, value: (r) => STATUS_LABEL.trip[r.trip.status] ?? r.trip.status },
+          { header: 'Đã nộp báo cáo', width: 12, value: (r) => (r.reportSubmittedAt ? 'Có' : 'Chưa') },
+        ],
+        rows,
+      })
+      return xlsxResponse(buf, `cong-tac-${todayKey()}.xlsx`)
+    }
+    if (report === 'awards') {
+      const y = Number(sp.get('year'))
+      const rows = await awardExportRows(actor, { typeId: sp.get('type') ?? undefined, year: y >= 2000 && y <= 2100 ? y : undefined, unit: sp.get('unit') ?? undefined, q: sp.get('q') ?? undefined })
+      await audit(actor, 'export.awards', { type: 'report', id: 'awards' }, { after: { rows: rows.length } })
+      type R = (typeof rows)[number]
+      const buf = await sheetBuffer<R>({
+        sheet: 'Khen thưởng',
+        title: `Danh sách khen thưởng — xuất ngày ${todayKey().split('-').reverse().join('/')}`,
+        columns: [
+          { header: 'STT', width: 6, value: (_r, i) => i + 1 },
+          { header: 'Mã NV', width: 12, value: (r) => r.employee.code },
+          { header: 'Họ tên', width: 26, value: (r) => r.employee.fullName },
+          { header: 'Đơn vị', width: 26, value: (r) => r.employee.orgUnit.name },
+          { header: 'Danh hiệu', width: 26, value: (r) => r.awardType.name },
+          { header: 'Đợt', width: 22, value: (r) => r.period },
+          { header: 'Số quyết định', width: 16, value: (r) => r.decisionNo },
+          { header: 'Ngày quyết định', width: 13, date: true, value: (r) => excelDate(r.decisionDate) },
+          { header: 'Cấp khen', width: 18, value: (r) => r.awardLevel },
+          { header: 'Tiền thưởng (đ)', width: 14, value: (r) => r.amount },
+          { header: 'Ghi chú', width: 30, value: (r) => r.note },
+        ],
+        rows,
+      })
+      return xlsxResponse(buf, `khen-thuong-${todayKey()}.xlsx`)
+    }
+    if (report === 'award-eligibility') {
+      const year = Number(sp.get('year'))
+      if (!(year >= 2000 && year <= 2100) || !sp.get('type')) return Response.json({ error: 'Thiếu danh hiệu hoặc năm.' }, { status: 400 })
+      const data = await eligibility(actor, { awardTypeId: sp.get('type')!, year })
+      const rows = data.rows.filter((r) => r.eligible && !r.awardedDecision)
+      await audit(actor, 'export.award_eligibility', { type: 'award_type', id: data.type.id }, { after: { year, rows: rows.length } })
+      type R = (typeof rows)[number]
+      const buf = await sheetBuffer<R>({
+        sheet: 'Đề cử',
+        title: `Danh sách đề cử ${data.type.name} ${data.type.cycle === 'HALF_YEAR' ? `6 tháng đầu năm ${year}` : `năm ${year}`}`,
+        columns: [
+          { header: 'STT', width: 6, value: (_r, i) => i + 1 },
+          { header: 'Mã NV', width: 12, value: (r) => r.employee.code },
+          { header: 'Họ tên', width: 26, value: (r) => r.employee.fullName },
+          { header: 'Đơn vị', width: 28, value: (r) => r.employee.unit },
+          { header: 'Số tháng A', width: 10, value: (r) => r.counts.A },
+          { header: 'Số tháng B', width: 10, value: (r) => r.counts.B },
+          { header: 'Số tháng C', width: 10, value: (r) => r.counts.C },
+          { header: 'Tháng đã xếp', width: 12, value: (r) => `${r.counts.rated}/${r.counts.months}` },
+        ],
+        rows,
+      })
+      return xlsxResponse(buf, `de-cu-${data.type.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, '-').toLowerCase()}-${year}.xlsx`)
     }
     if (report === 'ratings') {
       const month = sp.get('month') ?? ''

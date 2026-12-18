@@ -10,7 +10,7 @@ const ICON = { late: AlarmClock, makeup: RefreshCcw, trip: Plane, profile: FileW
 
 /** “Việc cần làm” + thẻ số liệu tháng này (nhân viên; quản lý cũng có khối này). */
 export function MyOverview({ data, title = 'Việc cần làm' }: { data: NonNullable<Awaited<ReturnType<typeof myOverview>>>; title?: string }) {
-  const { todo, stats, lastRating } = data
+  const { todo, stats, lastRating, lastAward } = data
   return (
     <div className="space-y-4">
       <Card>
@@ -65,7 +65,7 @@ export function MyOverview({ data, title = 'Việc cần làm' }: { data: NonNul
           sub={lastRating ? `Tháng ${fmtMonth(lastRating.month)} · xem 12 tháng` : 'Kết quả hiện sau khi HR chốt kỳ'}
           href={lastRating ? '/me/profile?tab=ratings' : undefined}
         />
-        <StatCard label="Danh hiệu gần nhất" value="Chưa có" />
+        <StatCard label="Danh hiệu gần nhất" value={lastAward ? <span className="text-lg">{lastAward.name}</span> : 'Chưa có'} sub={lastAward?.period} href={lastAward ? '/me/profile?tab=awards' : undefined} />
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Lượt tính ngưỡng so với cảnh báo mức 1" aria-valuemin={0} aria-valuemax={stats.level1} aria-valuenow={Math.min(stats.counted, stats.level1)}>
         <div className={stats.counted >= stats.level1 ? 'h-full bg-danger-foreground' : 'h-full bg-warning-foreground'} style={{ width: `${Math.min(100, (stats.counted / stats.level1) * 100)}%` }} />

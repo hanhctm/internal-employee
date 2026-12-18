@@ -144,8 +144,8 @@ export async function listLeaves(actor: Actor, f: { month: string; q?: string; p
   return { total, page: f.page, pageSize, rows: rows.map((r) => ({ ...r, fromKey: dateKeyOfDbDate(r.fromDate), toKey: dateKeyOfDbDate(r.toDate) })) }
 }
 
-/** Tính lại ngày công các ngày nghỉ (đến hôm nay); lượt trễ trùng ngày → CANCELLED. */
-async function recomputeForLeave(employeeId: string, from: DateKey, to: DateKey) {
+/** Tính lại ngày công một khoảng ngày (đến hôm nay) sau khi đổi nghỉ phép / công tác; lượt trễ trùng ngày → CANCELLED. */
+export async function recomputeDays(employeeId: string, from: DateKey, to: DateKey) {
   const today = todayKey()
   const end = to > today ? today : to
   if (from > end) return { cancelled: 0 }
@@ -177,7 +177,7 @@ export async function upsertLeave(actor: Actor, input: LeaveInput) {
   await audit(actor, input.id ? 'leave.update' : 'leave.create', { type: 'leave', id }, { before, after: { ...input } })
   const from = before && before.fromDate < input.fromDate ? before.fromDate : input.fromDate
   const to = before && before.toDate > input.toDate ? before.toDate : input.toDate
-  return recomputeForLeave(input.employeeId, from, to)
+  return recomputeDays(input.employeeId, from, to)
 }
 
 export async function deleteLeave(actor: Actor, id: string) {
@@ -186,7 +186,7 @@ export async function deleteLeave(actor: Actor, id: string) {
   if (!old) throw new NotFoundError()
   await db.leave.delete({ where: { id } })
   await audit(actor, 'leave.delete', { type: 'leave', id }, { before: { employeeId: old.employeeId, fromDate: dateKeyOfDbDate(old.fromDate), toDate: dateKeyOfDbDate(old.toDate) } })
-  await recomputeForLeave(old.employeeId, dateKeyOfDbDate(old.fromDate), dateKeyOfDbDate(old.toDate))
+  await recomputeDays(old.employeeId, dateKeyOfDbDate(old.fromDate), dateKeyOfDbDate(old.toDate))
 }
 
 // ───────────── Ca làm việc ─────────────

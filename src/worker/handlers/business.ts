@@ -6,6 +6,7 @@ import { explanationSweep } from '@/server/services/late'
 import { reconcileOverdueMakeup } from '@/server/services/makeup'
 import { evaluateWarnings } from '@/server/services/warnings'
 import { openRatingPeriod, ratingReminders } from '@/server/services/ratings'
+import { tripDailySweep } from '@/server/services/trips'
 
 type Handler = (jobs: { data: unknown }[]) => Promise<unknown>
 
@@ -42,11 +43,12 @@ export function registerBusinessHandlers(handlers: Map<QueueName, { handler: Han
       if (n) logInfo('worker/reconcile-makeup', `${n} buổi bù đã đối chiếu`)
     },
   })
-  // daily-alerts (07:00): Phase 7 — đối chiếu buổi bù quá 2 ngày chưa có dữ liệu; các cảnh báo khác bổ sung ở Phase 10
+  // daily-alerts (07:00): buổi bù quá 2 ngày chưa có dữ liệu (Phase 7); trạng thái chuyến công tác + hạn báo cáo (Phase 9)
   handlers.set(QUEUES.dailyAlerts, {
     handler: async () => {
       const n = await reconcileOverdueMakeup()
-      logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}`)
+      const t = await tripDailySweep()
+      logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}; chuyến đổi trạng thái: ${t.changed}, mail báo cáo: ${t.mails}`)
     },
   })
   // Ngày 1, 00:05: mở kỳ xếp loại tháng trước (idempotent)

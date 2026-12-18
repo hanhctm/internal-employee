@@ -18,9 +18,15 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <PageHeader title={`Xin chào, ${actor.name.split(' ').slice(-2).join(' ')}`} />
       {hr ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard label="Nhân sự đang làm việc" value={hr.active} href="/employees" />
           <StatCard label="Yêu cầu thay đổi hồ sơ chờ duyệt" value={hr.profileReqs} href="/profile-requests" />
+          <StatCard
+            label="Đang ở nước ngoài hôm nay"
+            value={hr.abroad.length}
+            sub={hr.abroad.length ? hr.abroad.slice(0, 3).map((a) => `${a.employee.fullName} (${a.countries.join(', ')})`).join('; ') + (hr.abroad.length > 3 ? '…' : '') : 'Không có ai'}
+            href="/trips?tab=ongoing"
+          />
           <StatCard
             label="Lần nhập chấm công gần nhất"
             value={hr.lastImport ? <StatusBadge entity="import" status={hr.lastImport.status} /> : 'Chưa có'}

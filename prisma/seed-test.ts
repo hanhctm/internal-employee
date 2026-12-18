@@ -337,6 +337,89 @@ export async function seedTestData(defaultShiftId: string) {
     }
   }
 
+  const { loadActor: loadActorFn } = await import('../src/server/actor')
+  const hrActor = (await loadActorFn((await db.user.findFirstOrThrow({ where: { email: 'hr@donvi.vn' } })).id))!
+  const login = new Map(Object.entries(emp).map(([l, id]) => [id, l]))
+
+  // Lịch sử xếp loại đã chốt (01/2025 → 3 tháng trước) — dữ liệu cho gợi ý thi đua; ghi thẳng, không gửi mail
+  {
+    const { approverResolver } = await import('../src/server/services/attendance-engine')
+    const { getRules } = await import('../src/server/services/rules')
+    const approverOf = await approverResolver(await getRules())
+    const emps = await db.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true, orgUnitId: true, hireDate: true, orgUnit: { select: { path: true } } } })
+    // Biến thể: nv03 có tháng C (03/2026), nv04 chỉ 3 tháng A trong 6 tháng đầu 2026, nv06 có tháng C (07/2025)
+    const variant: Record<string, Record<string, { grade: 'B' | 'C'; comment: string }>> = {
+      nv03: { '2026-03': { grade: 'C', comment: 'Vi phạm nội quy an toàn lao động, đã lập biên bản.' } },
+      nv04: Object.fromEntries(['2026-02', '2026-04', '2026-05'].map((m) => [m, { grade: 'B' as const, comment: 'Chưa hoàn thành chỉ tiêu công việc tháng.' }])),
+      nv06: { '2025-07': { grade: 'C', comment: 'Nghỉ không phép 2 ngày.' } },
+    }
+    const reasons = { lateCounted: 0, absentDays: 0, warningLevel: 0, workDays: 0, rules: [], text: 'Vì sao gợi ý A: không có lượt trễ tính ngưỡng hay ngày vắng.' }
+    const lastYm = addMonthsKey(today, -3).slice(0, 7)
+    for (let ym = '2025-01'; ym <= lastYm; ym = addMonthsKey(`${ym}-01`, 1).slice(0, 7)) {
+      const end = addDaysKey(addMonthsKey(`${ym}-01`, 1), -1)
+      const due = `${addMonthsKey(`${ym}-01`, 1).slice(0, 7)}-05`
+      const p = await db.ratingPeriod.create({ data: { month: dbDate(`${ym}-01`), dueOn: dbDate(due) } })
+      const rows = emps.flatMap((e) => {
+        if (e.hireDate > dbDate(end)) return []
+        const rater = approverOf(e.id, e.orgUnit.path)
+        if (!rater || rater === e.id) return []
+        const v = variant[login.get(e.id) ?? '']?.[ym]
+        return [{ periodId: p.id, employeeId: e.id, orgUnitId: e.orgUnitId, raterEmployeeId: rater, suggestedGrade: 'A' as const, suggestionReasons: reasons, grade: v?.grade ?? ('A' as const), comment: v?.comment ?? null, ratedAt: instantAt(due as never, 600) }]
+      })
+      await db.monthlyRating.createMany({ data: rows })
+      await db.ratingPeriod.update({ where: { id: p.id }, data: { status: 'CLOSED', closedAt: instantAt(due as never, 960), closedBy: hrActor.userId } })
+    }
+  }
+
+  // Khen thưởng: LĐTT 2025 (3 người), KT 6 tháng đầu 2026 (nv01), Gia đình Tân Cảng 2025 (nv05, nhập tay)
+  {
+    const types = new Map((await db.awardType.findMany()).map((t) => [t.code, t.id]))
+    const mk = (code: string, logins: string[], year: number, half: number | null, decisionNo: string, decisionDate: string, amount: number) =>
+      db.award.createMany({ data: logins.map((l) => ({ employeeId: emp[l]!, awardTypeId: types.get(code)!, periodYear: year, periodHalf: half, decisionNo, decisionDate: dbDate(decisionDate), awardLevel: 'Cấp cơ sở', amount, createdBy: hrActor.userId })) })
+    await mk('LDTT', ['nv01', 'nv02', 'manager'], 2025, null, '18/QĐ-TCT', '2026-01-20', 1_500_000)
+    await mk('KT_6T', ['nv01'], 2026, 1, '412/QĐ-TCT', '2026-07-15', 1_000_000)
+    await mk('GD_TANCANG', ['nv05'], 2025, null, '19/QĐ-TCT', '2026-01-20', 500_000)
+  }
+
+  // Công tác nước ngoài: 1 chuyến đang đi (qua service — ngày công tác thành TRIP), 1 đã về quá hạn báo cáo,
+  // 1 sắp đi, 1 đã báo cáo năm trước
+  {
+    const { createTrip } = await import('../src/server/services/trips')
+    await createTrip(hrActor, {
+      decisionNo: '215/QĐ-TCT',
+      decisionDate: addDaysKey(today, -15),
+      purpose: 'Khảo sát mô hình cảng thông minh và trao đổi kinh nghiệm khai thác container.',
+      hostOrganization: 'Tập đoàn cảng Yokohama',
+      cities: 'Yokohama, Busan',
+      countries: ['JP', 'KR'],
+      departOn: addDaysKey(today, -3),
+      returnOn: addDaysKey(today, 4),
+      fundingSource: 'Kinh phí đào tạo năm',
+      estimatedCost: 185_000_000,
+      members: [
+        { employeeId: emp.manager!, isLeader: true },
+        { employeeId: emp.nv02!, isLeader: false },
+      ],
+    })
+    const trip = async (d: { no: string; purpose: string; countries: string[]; depart: string; ret: string; status: 'RETURNED' | 'PLANNED' | 'REPORTED'; members: [string, boolean, boolean][] }) =>
+      db.overseasTrip.create({
+        data: {
+          decisionNo: d.no,
+          decisionDate: dbDate(addDaysKey(d.depart as never, -20)),
+          purpose: d.purpose,
+          departOn: dbDate(d.depart),
+          returnOn: dbDate(d.ret),
+          status: d.status,
+          createdBy: hrActor.userId,
+          countries: { create: d.countries.map((countryCode) => ({ countryCode })) },
+          members: { create: d.members.map(([l, isLeader, reported]) => ({ employeeId: emp[l]!, isLeader, ...(reported ? { reportSubmittedAt: instantAt(d.ret as never, 600), reportSummary: 'Đã hoàn thành nội dung làm việc theo kế hoạch.' } : {}) })) },
+        },
+      })
+    await trip({ no: '188/QĐ-TCT', purpose: 'Hội nghị logistics khu vực ASEAN.', countries: ['TH'], depart: addDaysKey(today, -40), ret: addDaysKey(today, -25), status: 'RETURNED', members: [['hr2', true, false], ['nv05', false, false]] })
+    await trip({ no: '240/QĐ-TCT', purpose: 'Đào tạo vận hành phần mềm quản lý bãi.', countries: ['SG'], depart: addDaysKey(today, 20), ret: addDaysKey(today, 27), status: 'PLANNED', members: [['nv03', true, false]] })
+    await trip({ no: '96/QĐ-TCT', purpose: 'Đàm phán hợp tác tuyến vận tải.', countries: ['CN'], depart: '2025-09-10', ret: '2025-09-15', status: 'REPORTED', members: [['leader', true, true], ['manager', false, true]] })
+  }
+
   // Xếp loại: kỳ 10/2026 đã chốt (lịch sử hồ sơ), kỳ 11/2026 đang mở (thử bảng xếp loại)
   {
     const { loadActor } = await import('../src/server/actor')

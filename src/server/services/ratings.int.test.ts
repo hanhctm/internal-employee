@@ -10,11 +10,11 @@ import { addMonthsKey, dbDate, eachDayKey, instantAt, isoWeekday, monthRange, to
 /**
  * Phase 8 — xếp loại tháng (Backend Schema 6.7, App Flow 5–6).
  * Seed test đã mở kỳ tháng trước (đang mở) và chốt kỳ hai tháng trước. Luồng đầy đủ chạy trên một kỳ riêng
- * (tháng thứ 3 trước hiện tại — chưa có dữ liệu công), với lượt trễ ghi thẳng cho nv13.
+ * (2 tháng sau hiện tại — chưa có kỳ, chưa có dữ liệu công), với lượt trễ ghi thẳng cho nv13.
  */
 const today = todayKey()
 const openYm = addMonthsKey(today, -1).slice(0, 7)
-const flowYm = addMonthsKey(today, -3).slice(0, 7)
+const flowYm = addMonthsKey(today, 2).slice(0, 7) // chưa có kỳ (seed có lịch sử đến 3 tháng trước)
 let hr: Actor, leader: Actor, manager: Actor, rater13: Actor
 let nv13 = ''
 

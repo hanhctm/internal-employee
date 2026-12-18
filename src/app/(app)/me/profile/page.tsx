@@ -8,6 +8,10 @@ import { LinkTabs } from '@/components/ui/tabs'
 import { DependentsSection, EmptyTab, IdentitySection, InfoSection, ProfileHeader, UnionsSection } from '@/components/employees/profile-sections'
 import { ContactForm } from '@/components/employees/contact-form'
 import { RatingHistory } from '@/components/ratings/rating-history'
+import { TripHistory } from '@/components/trips/trip-history'
+import { AwardHistory } from '@/components/awards/award-history'
+import { employeeTrips } from '@/server/services/trips'
+import { employeeAwards } from '@/server/services/awards'
 import { employeeRatings } from '@/server/services/ratings'
 import { str, type SearchParams } from '@/lib/url'
 
@@ -73,8 +77,8 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
       {tab === 'identity' ? <IdentitySection actor={actor} employeeId={id} mode="self" /> : null}
       {tab === 'dependents' ? <DependentsSection actor={actor} employeeId={id} mode="self" /> : null}
       {tab === 'unions' ? <UnionsSection actor={actor} employeeId={id} gender={e.gender} mode="view" /> : null}
-      {tab === 'trips' ? <EmptyTab text="Bạn chưa có chuyến công tác nước ngoài." /> : null}
-      {tab === 'awards' ? <EmptyTab text="Chưa có thành tích, khen thưởng." /> : null}
+      {tab === 'trips' ? <TripHistory items={await employeeTrips(actor, id)} linkToTrip={false} emptyText="Bạn chưa có chuyến công tác nước ngoài." /> : null}
+      {tab === 'awards' ? <AwardHistory items={await employeeAwards(actor, id)} emptyText="Chưa có thành tích, khen thưởng." /> : null}
       {tab === 'ratings' ? <RatingHistory items={await employeeRatings(id)} /> : null}
     </div>
   )

@@ -3,6 +3,8 @@ import { AlertTriangle, Clock, FileText, Pencil, Plus, Trash2 } from 'lucide-rea
 import type { Actor } from '@/server/actor'
 import { getEmployeeProfile, employeeHistory } from '@/server/services/employees'
 import { getIdentityView } from '@/server/services/identity'
+import { listPassports } from '@/server/services/trips'
+import { PassportSheet } from '@/components/trips/passport-sheet'
 import { employeeMemberships, writableOrganizations } from '@/server/services/memberships'
 import { Avatar } from '@/components/ui/avatar'
 import { Alert } from '@/components/ui/alert'
@@ -19,7 +21,7 @@ import { IdentityRequestSheet, IdentitySheet } from './identity-sheet'
 import { DependentSheet, RemoveDependentDialog } from './dependent-sheet'
 import { CancelRequestButton } from './profile-actions'
 import { AddMembershipDialog, EditMembershipDialog, EndMembershipDialog } from './membership-dialogs'
-import { CHANGE_GROUP_LABEL, GENDER_LABEL, MEMBERSHIP_STATUS_LABEL } from '@/lib/constants'
+import { CHANGE_GROUP_LABEL, GENDER_LABEL, MEMBERSHIP_STATUS_LABEL, PASSPORT_TYPE_LABEL } from '@/lib/constants'
 import { dateKeyOfDbDate, fmtDateKey, fmtDateTime, fmtDbDate } from '@/lib/time'
 
 export type ProfileMode = 'hr' | 'self' | 'view'
@@ -131,7 +133,7 @@ function PendingBanner({ label, requestId, own }: { label: string; requestId: st
 }
 
 export async function IdentitySection({ actor, employeeId, mode }: { actor: Actor; employeeId: string; mode: ProfileMode }) {
-  const v = await getIdentityView(actor, employeeId)
+  const [v, passports] = await Promise.all([getIdentityView(actor, employeeId), listPassports(actor, employeeId)])
   const i = v.identity
   const pending = (g: string) => v.pending.find((r) => r.changeGroup === g)
   const pIdentity = pending('IDENTITY')
@@ -186,6 +188,48 @@ export async function IdentitySection({ actor, employeeId, mode }: { actor: Acto
           />
         ) : (
           <p className="text-sm text-muted-foreground">Chưa khai báo CCCD.</p>
+        )}
+      </Card>
+      <Card className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Hộ chiếu</CardTitle>
+          {mode === 'hr' ? <PassportSheet employeeId={employeeId} /> : null}
+        </div>
+        {passports.length ? (
+          <div className="overflow-x-auto">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Số</TH>
+                  <TH>Loại</TH>
+                  <TH>Ngày cấp</TH>
+                  <TH>Ngày hết hạn</TH>
+                  <TH>Nơi giữ</TH>
+                  <TH>Trạng thái</TH>
+                  {mode === 'hr' ? <TH /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {passports.map((p) => (
+                  <TR key={p.id}>
+                    <TD className="tabular-nums">{p.masked}</TD>
+                    <TD>{PASSPORT_TYPE_LABEL[p.type]}</TD>
+                    <TD>{fmtDateKey(p.issuedOn)}</TD>
+                    <TD>{fmtDateKey(p.expiresOn)}</TD>
+                    <TD>{p.heldByOrg ? 'Đơn vị giữ' : 'Cá nhân giữ'}</TD>
+                    <TD>{p.isCurrent ? <Badge tone="success">Hiện hành</Badge> : <Badge tone="neutral">Đã thay</Badge>}</TD>
+                    {mode === 'hr' ? (
+                      <TD className="text-right">
+                        <PassportSheet employeeId={employeeId} initial={{ id: p.id, type: p.type, issuedOn: p.issuedOn, expiresOn: p.expiresOn, heldByOrg: p.heldByOrg }} />
+                      </TD>
+                    ) : null}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Chưa có hộ chiếu.</p>
         )}
       </Card>
       <Card className="space-y-4 p-5">
