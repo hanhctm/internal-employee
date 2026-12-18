@@ -58,12 +58,13 @@ export default async function EligibilityPage({ searchParams }: { searchParams: 
       </PageHeader>
       {!data ? <Alert tone="info">Chưa có danh hiệu nào.</Alert> : null}
       {data && !data.configured ? (
-        <Alert tone="info" title="Chưa cấu hình tiêu chí">
+        <Alert tone="info" title="Chưa cấu hình tiêu chí cho danh hiệu này.">
           {data.type.name} chưa có tiêu chí gợi ý tự động. Phòng Nhân sự nhập danh sách theo quyết định tại trang Nhập quyết định.
         </Alert>
       ) : null}
       {data?.configured ? (
         <>
+          {!data.hasRatings ? <Alert tone="warning">Chưa đủ dữ liệu xếp loại cho đợt này.</Alert> : null}
           <Alert tone="neutral" title={`Tiêu chí ${data.type.name}`}>
             {RULE_TEXT(data.rule!)}
             {data.type.requires ? ` · đã đạt ${data.type.requires} năm ${year}` : ''}.
@@ -88,7 +89,7 @@ export default async function EligibilityPage({ searchParams }: { searchParams: 
                 </TR>
               </THead>
               <TBody>
-                {rows.length === 0 ? <EmptyRow colSpan={8}>Không có nhân viên phù hợp.</EmptyRow> : null}
+                {rows.length === 0 ? <EmptyRow colSpan={8}>{data.hasRatings ? 'Không có nhân viên đủ điều kiện.' : 'Chưa đủ dữ liệu xếp loại cho đợt này.'}</EmptyRow> : null}
                 {rows.map((r) => (
                   <TR key={r.employee.id}>
                     <TD>

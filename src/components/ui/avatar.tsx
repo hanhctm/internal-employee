@@ -14,8 +14,9 @@ export function Avatar({ name, src, size = 32, className }: { name: string; src?
       style={{ width: size, height: size }}
       aria-hidden
     >
+      {/* Chữ viết tắt vẽ bằng CSS: trang trí, không tính vào tên truy cập của nút chứa avatar (WCAG 2.5.3) */}
       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh qua /api/files có kiểm tra quyền */}
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : initials(name)}
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : <span data-initials={initials(name)} className="before:content-[attr(data-initials)]" />}
     </span>
   )
 }

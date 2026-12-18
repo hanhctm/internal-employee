@@ -294,7 +294,7 @@ async function parseAndValidate(buf: Buffer, mode: 'create' | 'upsert'): Promise
       if (values.cccd && /^\d{12}$/.test(values.cccd.replace(/\s/g, ''))) {
         const c = values.cccd.replace(/\s/g, '')
         const owner = hashOwner.get(Buffer.from(hmac(c)).toString('hex'))
-        if (owner && owner !== existing?.id) idErrors.push('Số CCCD đã được khai báo cho một hồ sơ khác')
+        if (owner && owner !== existing?.id) idErrors.push('Số CCCD đã thuộc về một hồ sơ khác')
         dupIn(seen.cccd, c, 'Số CCCD')
       }
       errors.push(...idErrors)

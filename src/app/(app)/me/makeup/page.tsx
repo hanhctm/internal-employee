@@ -67,8 +67,8 @@ export default async function MyMakeupPage() {
                       </dd>
                     </div>
                   ) : null}
-                  <div className="text-xs text-muted-foreground sm:col-span-2">Gửi lúc {fmtDateTime(r.createdAt)}</div>
                 </dl>
+                <p className="mt-1 text-xs text-muted-foreground">Gửi lúc {fmtDateTime(r.createdAt)}</p>
                 {r.status === 'NEEDS_INFO' && r.decisionNote ? <p className="mt-2 rounded-md bg-warning p-2 text-sm text-warning-foreground">Cần bổ sung: {r.decisionNote}</p> : null}
               </Link>
             </li>

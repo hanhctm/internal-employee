@@ -25,7 +25,7 @@ export function LoginForm({ callbackUrl, notice, sso }: { callbackUrl?: string; 
       </div>
       {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
       <Field label="Email công ty" htmlFor="email" error={fe.email}>
-        <Input id="email" name="email" type="email" autoComplete="username" inputMode="email" required autoFocus aria-invalid={!!fe.email} />
+        <Input id="email" name="email" type="email" autoComplete="username" inputMode="email" required autoFocus defaultValue={state?.email} aria-invalid={!!fe.email} />
       </Field>
       <Field label="Mật khẩu" htmlFor="password" error={fe.password}>
         <PasswordInput id="password" name="password" autoComplete="current-password" required aria-invalid={!!fe.password} />

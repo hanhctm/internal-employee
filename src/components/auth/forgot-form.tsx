@@ -22,7 +22,7 @@ export function ForgotForm() {
       ) : (
         <>
           <Field label="Email công ty" htmlFor="email" error={fe.email}>
-            <Input id="email" name="email" type="email" autoComplete="username" inputMode="email" required autoFocus aria-invalid={!!fe.email} />
+            <Input id="email" name="email" type="email" autoComplete="username" inputMode="email" required autoFocus defaultValue={state?.email} aria-invalid={!!fe.email} />
           </Field>
           <Button type="submit" size="lg" className="w-full" loading={pending}>
             Gửi liên kết đặt lại

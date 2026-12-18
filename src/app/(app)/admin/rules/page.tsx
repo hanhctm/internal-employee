@@ -91,7 +91,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
             <CardTitle className="mb-2">Tiêu chí gợi ý thi đua</CardTitle>
             <p className="text-muted-foreground">
               Tiêu chí của từng danh hiệu (số tháng loại A, điều kiện danh hiệu khác cùng năm…) cấu hình trong{' '}
-              <Link href="/admin/catalogs?tab=awards" className="text-primary hover:underline">
+              <Link href="/admin/catalogs?tab=awards" className="text-primary underline underline-offset-4">
                 Danh mục › Danh hiệu
               </Link>
               .

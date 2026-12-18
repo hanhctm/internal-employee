@@ -115,7 +115,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
               <EmptyRow colSpan={8}>
                 {f.q || f.unit || f.unions?.length || f.gender || f.missing ? (
                   <>
-                    Không có nhân viên phù hợp bộ lọc.{' '}
+                    Không tìm thấy nhân viên phù hợp.{' '}
                     <Link className="text-primary underline" href="/employees">
                       Xóa bộ lọc
                     </Link>

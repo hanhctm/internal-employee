@@ -13,11 +13,17 @@ import { audit } from '@/server/audit'
 import { fail, ok, type ActionResult } from './_run'
 import { logError } from '@/server/log'
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; done?: boolean } | null
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; done?: boolean; email?: string } | null
 
 const codeOf = (e: unknown) => (e instanceof APIError ? ((e.body as { code?: string } | undefined)?.code ?? '') : '')
 
-export async function loginAction(_prev: FormState, form: FormData): Promise<FormState> {
+/** Đăng nhập lỗi → trả lại email đã nhập (React 19 reset form sau action; không trả lại mật khẩu). */
+export async function loginAction(prev: FormState, form: FormData): Promise<FormState> {
+  const r = await signIn(prev, form)
+  return r ? { ...r, email: String(form.get('email') ?? '').slice(0, 254) } : r
+}
+
+async function signIn(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(form))
   if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) }
   const { email, password, callbackUrl } = parsed.data
@@ -46,7 +52,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
 
 export async function forgotPasswordAction(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = forgotPasswordSchema.safeParse(Object.fromEntries(form))
-  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) }
+  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error), email: String(form.get('email') ?? '').slice(0, 254) }
   try {
     // Chỉ gửi cho tài khoản đang hoạt động; luôn trả cùng một thông điệp để không lộ email nào tồn tại.
     const u = await db.user.findUnique({ where: { email: parsed.data.email }, select: { isActive: true } })

@@ -171,6 +171,10 @@ function GroupSection({
   const editable = group.rows.some((r) => r.canEdit)
   const open = data.period.rawStatus === 'OPEN'
   const allValid = group.rows.every((r) => isValidRating(local[r.id]?.grade ?? null, r.suggested, local[r.id]?.comment))
+  const needCommentCount = group.rows.filter((r) => {
+    const g = local[r.id]?.grade ?? null
+    return g != null && !isValidRating(g, r.suggested, local[r.id]?.comment)
+  }).length
   const saving = group.rows.some((r) => local[r.id]?.state === 'saving')
   const unrated = group.rows.filter((r) => !local[r.id]?.grade).length
   const act = useAction()
@@ -232,6 +236,7 @@ function GroupSection({
           <Button disabled={!allValid || saving} onClick={() => setConfirm(true)}>
             {group.submittedAt ? 'Nộp lại xếp loại' : 'Nộp xếp loại'}
           </Button>
+          {needCommentCount ? <span className="text-sm font-medium text-danger-foreground">{needCommentCount} dòng cần nhận xét</span> : null}
           {!allValid ? <span className="text-sm text-muted-foreground">Nộp được khi mọi dòng đã xếp loại và có nhận xét bắt buộc.</span> : null}
           <span className="text-xs text-muted-foreground">Phím tắt: A / B / C chọn loại, ↑ ↓ chuyển dòng.</span>
         </div>

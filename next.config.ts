@@ -16,6 +16,8 @@ const securityHeaders = [
       "connect-src 'self'",
       "frame-ancestors 'none'",
       "form-action 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
     ].join('; '),
   },
 ]

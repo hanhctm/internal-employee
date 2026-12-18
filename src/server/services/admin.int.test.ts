@@ -114,6 +114,13 @@ describe('nhật ký kiểm toán (/admin/audit-log)', () => {
 })
 
 describe('dashboard HR/LEADER và digest', () => {
+  // Không phụ thuộc thứ tự file: trips.int.test có thể đã nộp báo cáo chuyến 188 → đưa về trạng thái seed (đã về, chưa báo cáo)
+  beforeAll(async () => {
+    const t = await db.overseasTrip.findFirstOrThrow({ where: { decisionNo: '188/QĐ-TCT' }, select: { id: true } })
+    await db.tripMember.updateMany({ where: { tripId: t.id }, data: { reportFileId: null, reportSummary: null, reportSubmittedAt: null } })
+    await db.overseasTrip.update({ where: { id: t.id }, data: { status: 'RETURNED' } })
+  })
+
   it('“Cần chú ý”: báo cáo công tác quá hạn, hộ chiếu; mục Đảng viên dự bị chỉ với party.view', async () => {
     const items = await hrAttention(hr)
     expect(items.find((i) => i.key === 'trip-report')?.rows.map((r) => r.name)).toContain('Chuyến 188/QĐ-TCT')

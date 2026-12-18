@@ -8,7 +8,7 @@ import { dbDate } from '@/lib/time'
 import type { DependentInput, IdentityUpsertInput } from '@/lib/schemas/employees'
 
 /** Thông điệp trùng CCCD — không lộ hồ sơ của người kia (checklist Phase 5). */
-export const CCCD_DUPLICATE = 'Số CCCD này đã được khai báo cho một hồ sơ khác. Vui lòng kiểm tra lại hoặc liên hệ phòng Nhân sự.'
+export const CCCD_DUPLICATE = 'Số CCCD đã thuộc về một hồ sơ khác. Liên hệ phòng Nhân sự.'
 
 export async function assertCccdFree(cccd: string, employeeId: string, tx: Tx = db) {
   const other = await tx.employeeIdentity.findUnique({ where: { cccdHash: hmac(cccd) }, select: { employeeId: true } })

@@ -27,8 +27,20 @@ Tài khoản mẫu sau `db:seed:test` (mật khẩu `Matkhau123`): xem `prisma/s
 
 ```bash
 npm test             # Vitest — quy tắc nghiệp vụ trong src/server/rules
-npm run test:e2e     # Playwright — cần CSDL test đã seed + Mailpit
+npm run test:int     # Vitest — service + CSDL test (cổng 5433, docker-compose.test.yml), seed lại mỗi lần chạy
 ```
+
+E2E (8 luồng Tech Stack 10.2 + ma trận quyền + axe + tràn ngang) chạy trên ứng dụng thật:
+
+```bash
+npm run db:reset                       # dừng worker trước; migrate + seed --test
+npm run dev                            # web :3000
+npm run worker                         # job nền (mail, nhập chấm công)
+npm run test:e2e -- --trace off        # tests/e2e — chỉ chạy lại sau khi reset CSDL
+```
+
+Nếu máy đã có Chromium khác phiên bản Playwright: đặt `PW_CHROMIUM_PATH=/đường/dẫn/chrome`.
+Đo hiệu năng PRD 9: `scripts/perf-attendance-import.ts`, `scripts/perf-seed.ts`, `scripts/perf-pages.ts` (xem `docs/qa-phase11.md`).
 
 ## Triển khai
 

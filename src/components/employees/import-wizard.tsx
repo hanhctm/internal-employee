@@ -70,6 +70,7 @@ export function ImportWizard() {
           <div className="max-w-lg">
             <FileDropzone
               id="imp-file"
+              label="File danh sách nhân viên"
               category="import"
               value={file}
               onChange={(f) => {

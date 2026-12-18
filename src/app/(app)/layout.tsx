@@ -23,10 +23,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <div className="min-h-dvh bg-background">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      >
+        Bỏ qua đến nội dung chính
+      </a>
       {forceMode ? null : <Sidebar keys={keys} counts={counts} />}
       <div className={forceMode ? '' : 'lg:pl-[248px]'}>
         <TopBar user={user} keys={keys} counts={counts} forceMode={forceMode} bell={<NotificationBell />} search={hasRole(actor, 'MANAGER', 'HR', 'LEADER') ? <EmployeeSearch /> : null} />
-        <main id="main" className="mx-auto w-full max-w-[1440px] p-4 md:p-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] p-4 focus:outline-none md:p-6">
           {children}
         </main>
       </div>

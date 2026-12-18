@@ -132,7 +132,7 @@ export function RatingTrendChart({ data }: { data: (Counts & { month: string })[
         <>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }} barCategoryGap="30%">
+              <BarChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -12 }} barCategoryGap="30%">
                 <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis dataKey="short" tick={axisTick} axisLine={{ stroke: 'var(--border)' }} tickLine={false} />
                 <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} tick={axisTick} axisLine={false} tickLine={false} />
@@ -164,7 +164,7 @@ export function RatingByUnitChart({ data }: { data: { month: string; units: (Cou
         <>
           <div style={{ height: Math.max(160, rows.length * 40 + 40) }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barCategoryGap="28%">
+              <BarChart accessibilityLayer={false} data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barCategoryGap="28%">
                 <CartesianGrid horizontal={false} stroke="var(--border)" />
                 <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v: number) => `${v}%`} tick={axisTick} axisLine={false} tickLine={false} />
                 <YAxis type="category" dataKey="label" width={150} tick={axisTick} axisLine={{ stroke: 'var(--border)' }} tickLine={false} interval={0} />
@@ -215,7 +215,7 @@ export function LateTrendChart({ data }: { data: { month: string; count: number 
     <ChartCard title="Lượt đi trễ theo tháng" sub="12 tháng gần nhất, không tính lượt đã hủy" table={table}>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: 20, right: 8, bottom: 0, left: -16 }} barCategoryGap="25%">
+          <BarChart accessibilityLayer={false} data={rows} margin={{ top: 20, right: 8, bottom: 0, left: -16 }} barCategoryGap="25%">
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="short" tick={axisTick} axisLine={{ stroke: 'var(--border)' }} tickLine={false} interval="preserveStartEnd" />
             <YAxis allowDecimals={false} tickFormatter={(v: number) => nf.format(v)} tick={axisTick} axisLine={false} tickLine={false} />

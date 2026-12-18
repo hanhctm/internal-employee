@@ -57,7 +57,7 @@ export default async function WarningsPage({ searchParams }: { searchParams: Sea
             </TR>
           </THead>
           <TBody>
-            {data.rows.length === 0 ? <EmptyRow colSpan={6}>Không có ai bị cảnh báo trong tháng này.</EmptyRow> : null}
+            {data.rows.length === 0 ? <EmptyRow colSpan={6}>Không có nhân viên bị cảnh báo trong tháng.</EmptyRow> : null}
             {data.rows.map((r) => (
               <TR key={r.employeeId}>
                 <TD>

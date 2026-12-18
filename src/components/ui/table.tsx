@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 
 export function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
-    <div className="relative w-full overflow-x-auto rounded-lg border border-border">
+    // tabIndex: vùng cuộn ngang dùng được bằng bàn phím trên màn hẹp (axe scrollable-region-focusable)
+    <div tabIndex={0} className="relative w-full overflow-x-auto rounded-lg border border-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
       <table className={cn('w-full caption-bottom text-sm', className)} {...props} />
     </div>
   )

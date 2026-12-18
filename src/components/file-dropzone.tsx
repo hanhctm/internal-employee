@@ -44,6 +44,7 @@ export function FileDropzone({
   invalid,
   describedBy,
   maxMb,
+  label,
 }: {
   id: string
   category: keyof typeof ACCEPT
@@ -54,6 +55,8 @@ export function FileDropzone({
   invalid?: boolean
   describedBy?: string
   maxMb?: number
+  /** Nhãn cho ô chọn file khi không nằm trong <Field htmlFor> */
+  label?: string
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   const camRef = React.useRef<HTMLInputElement>(null)
@@ -148,8 +151,8 @@ export function FileDropzone({
             </p>
           </>
         )}
-        <input ref={inputRef} id={id} type="file" accept={ACCEPT[category]} className="sr-only" onChange={pick} tabIndex={-1} />
-        {capture ? <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} tabIndex={-1} /> : null}
+        <input ref={inputRef} id={id} type="file" accept={ACCEPT[category]} className="sr-only" onChange={pick} tabIndex={-1} aria-label={label} />
+        {capture ? <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick} tabIndex={-1} aria-label="Chụp ảnh" /> : null}
       </div>
       {error ? (
         <p className="text-xs text-destructive" role="alert">

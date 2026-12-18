@@ -246,5 +246,5 @@ export async function eligibility(actor: Actor, input: { awardTypeId: string; ye
     const res = checkEligibility({ rule, year: input.year, ratings: byEmp.get(e.id) ?? new Map(), requiresName: type.requires?.name, hasRequiredAward: hasReq.has(e.id) })!
     return { employee: { id: e.id, code: e.code, fullName: e.fullName, unit: e.orgUnit.name }, ...res, awardedDecision: already.get(e.id) ?? null }
   })
-  return { ...base, configured: true as const, months: lastMonth, rows }
+  return { ...base, configured: true as const, months: lastMonth, hasRatings: ratings.length > 0, rows }
 }
