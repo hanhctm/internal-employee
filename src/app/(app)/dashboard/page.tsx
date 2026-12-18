@@ -2,6 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { requirePageActor } from '@/server/auth'
 import { hrOverview, managerOverview, myOverview } from '@/server/services/dashboard'
+import { dashboardInsights, hrAttention } from '@/server/services/insights'
+import { hasRole } from '@/server/actor'
+import { AttentionList } from '@/components/dashboard/attention-list'
+import { LeaderSection } from '@/components/dashboard/leader-section'
+import { LateTrendChart, RatingTrendChart } from '@/components/dashboard/charts'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card, CardHeader, CardTitle, StatCard } from '@/components/ui/card'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
@@ -13,12 +18,16 @@ export const metadata: Metadata = { title: 'Tổng quan' }
 
 export default async function DashboardPage() {
   const actor = await requirePageActor()
-  const [mine, mgr, hr] = await Promise.all([myOverview(actor), managerOverview(actor), hrOverview(actor)])
+  const [mine, mgr, hr, ins, attention] = await Promise.all([myOverview(actor), managerOverview(actor), hrOverview(actor), dashboardInsights(actor), hrAttention(actor)])
+  // LEADER không có vai trò HR → bố cục lãnh đạo (App Flow 7); HR → bố cục HR (App Flow 6)
+  const isLeader = hasRole(actor, 'LEADER') && !hasRole(actor, 'HR')
   return (
     <div className="space-y-6">
       <PageHeader title={`Xin chào, ${actor.name.split(' ').slice(-2).join(' ')}`} />
-      {hr ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {hr && ins && isLeader ? <LeaderSection ins={ins} /> : null}
+      {hr && ins && !isLeader ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard label="Nhân sự đang làm việc" value={hr.active} href="/employees" />
           <StatCard label="Yêu cầu thay đổi hồ sơ chờ duyệt" value={hr.profileReqs} href="/profile-requests" />
           <StatCard
@@ -40,6 +49,12 @@ export default async function DashboardPage() {
             href={hr.period ? `/ratings/${hr.period.month}` : '/ratings'}
           />
         </div>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <AttentionList items={attention} />
+            <RatingTrendChart data={ins.trend} />
+            <LateTrendChart data={ins.late} />
+          </div>
+        </>
       ) : null}
       {mgr ? (
         <>

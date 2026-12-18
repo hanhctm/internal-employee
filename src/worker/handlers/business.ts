@@ -7,6 +7,7 @@ import { reconcileOverdueMakeup } from '@/server/services/makeup'
 import { evaluateWarnings } from '@/server/services/warnings'
 import { openRatingPeriod, ratingReminders } from '@/server/services/ratings'
 import { tripDailySweep } from '@/server/services/trips'
+import { sendHrDigest } from '@/server/services/insights'
 
 type Handler = (jobs: { data: unknown }[]) => Promise<unknown>
 
@@ -43,12 +44,14 @@ export function registerBusinessHandlers(handlers: Map<QueueName, { handler: Han
       if (n) logInfo('worker/reconcile-makeup', `${n} buổi bù đã đối chiếu`)
     },
   })
-  // daily-alerts (07:00): buổi bù quá 2 ngày chưa có dữ liệu (Phase 7); trạng thái chuyến công tác + hạn báo cáo (Phase 9)
+  // daily-alerts (07:00): buổi bù quá 2 ngày chưa có dữ liệu; trạng thái chuyến công tác + hạn báo cáo; mail tổng hợp HR
   handlers.set(QUEUES.dailyAlerts, {
     handler: async () => {
       const n = await reconcileOverdueMakeup()
       const t = await tripDailySweep()
-      logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}; chuyến đổi trạng thái: ${t.changed}, mail báo cáo: ${t.mails}`)
+      // CCCD/hộ chiếu sắp hết hạn, Đoàn viên đủ tuổi, Đảng viên dự bị > 12 tháng, yêu cầu chờ duyệt → daily-hr-digest
+      const d = await sendHrDigest()
+      logInfo('worker/daily-alerts', `buổi bù đối chiếu: ${n}; chuyến đổi trạng thái: ${t.changed}, mail báo cáo: ${t.mails}; digest HR: ${d}`)
     },
   })
   // Ngày 1, 00:05: mở kỳ xếp loại tháng trước (idempotent)

@@ -79,3 +79,8 @@ export function MonthFilter({ name = 'month', value, className }: { name?: strin
   const set = useUrlFilter()
   return <Input type="month" aria-label="Tháng" value={value} onChange={(e) => e.target.value && set({ [name]: e.target.value })} className={cn('h-9 w-44', className)} />
 }
+
+export function DateFilter({ name, label, value, className }: { name: string; label: string; value: string; className?: string }) {
+  const set = useUrlFilter()
+  return <Input type="date" aria-label={label} title={label} value={value} onChange={(e) => set({ [name]: e.target.value || undefined, page: undefined })} className={cn('h-9 w-40', className)} />
+}

@@ -2,6 +2,7 @@ import { db, type Tx } from '@/server/db'
 import { audit } from '@/server/audit'
 import { BusinessError, ForbiddenError, NotFoundError, assertRole, employeeReadWhere, hasPermission, hasRole, type Actor } from '@/server/actor'
 import { createUser } from '@/server/services/accounts'
+import { decrypt } from '@/server/crypto'
 import { addDaysKey, dateKeyOfDbDate, dbDate, todayKey } from '@/lib/time'
 import { unaccent } from '@/lib/text'
 import type { ContactInput, EmployeeInput } from '@/lib/schemas/employees'
@@ -138,6 +139,8 @@ export async function exportEmployees(actor: Actor, f: EmployeeFilter) {
   assertRole(actor, 'HR', 'LEADER', 'MANAGER')
   const where = await filterWhere(actor, f)
   const party = canSeeParty(actor)
+  // Trường nhạy cảm (CCCD, địa chỉ thường trú) chỉ xuất khi HR có pii.view (Phase 10)
+  const pii = hasRole(actor, 'HR') && hasPermission(actor, 'PII_VIEW')
   const rows = await db.employee.findMany({
     where,
     orderBy: [{ orgUnit: { sortOrder: 'asc' } }, { code: 'asc' }],
@@ -153,11 +156,22 @@ export async function exportEmployees(actor: Actor, f: EmployeeFilter) {
       status: true,
       leftOn: true,
       orgUnit: { select: { name: true } },
+      socialInsuranceNo: true,
+      identity: { select: { cccdEnc: true, cccdIssueDate: true, cccdIssuePlace: true, permanentAddressLine: true, permanentWard: true, permanentProvince: true } },
       memberships: { where: { status: 'ACTIVE', ...(party ? {} : { organization: { isParty: false } }) }, select: { organization: { select: { code: true, name: true } } } },
     },
   })
-  await audit(actor, 'export.employees', { type: 'report' }, { after: { count: rows.length, filter: { ...f, page: undefined } } })
-  return rows
+  await audit(actor, 'export.employees', { type: 'report' }, { after: { count: rows.length, pii, filter: { ...f, page: undefined } } })
+  return {
+    pii,
+    rows: rows.map(({ identity, ...r }) => ({
+      ...r,
+      cccd: pii && identity ? decrypt(identity.cccdEnc) : null,
+      cccdIssueDate: pii ? (identity?.cccdIssueDate ?? null) : null,
+      cccdIssuePlace: pii ? (identity?.cccdIssuePlace ?? null) : null,
+      permanentAddress: pii && identity ? [identity.permanentAddressLine, identity.permanentWard, identity.permanentProvince].join(', ') : null,
+    })),
+  }
 }
 
 /** Trường bắt buộc còn thiếu + cảnh báo CCCD (FR-1.6). */
@@ -461,4 +475,10 @@ export function sortTree<T extends { id: string; path: string; sortOrder: number
   // Gốc có cha bị ẩn (không active): thêm phần còn lại theo path
   for (const [parent] of byParent) if (parent && !ids.has(parent)) walk(parent)
   return out
+}
+
+/** Thông tin ngắn để điền sẵn ô chọn nhân viên. */
+export async function employeeBrief(id: string) {
+  const e = await db.employee.findUnique({ where: { id }, select: { id: true, code: true, fullName: true, orgUnit: { select: { name: true } } } })
+  return e ? { id: e.id, code: e.code, fullName: e.fullName, unit: e.orgUnit.name } : null
 }

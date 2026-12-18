@@ -45,6 +45,9 @@ export async function employeeMemberships(actor: Actor, employeeId: string) {
     orderBy: [{ status: 'asc' }, { joinedOn: 'desc' }],
     include: { organization: { select: { id: true, code: true, name: true, isParty: true, sortOrder: true } }, partyDetails: true },
   })
+  // App Flow 9.3: xem thông tin Đảng viên được ghi nhật ký
+  const partyRows = rows.filter((m) => m.organization.isParty)
+  if (partyRows.length) await audit(actor, 'party.view', { type: 'employee_party', id: employeeId }, { after: { organization: partyRows[0]!.organization.name } })
   return rows
     .sort((a, b) => Number(a.status !== 'ACTIVE') - Number(b.status !== 'ACTIVE') || a.organization.sortOrder - b.organization.sortOrder)
     .map((m) => ({
@@ -228,6 +231,7 @@ export async function orgMembers(actor: Actor, code: string, f: { status?: strin
       },
     }),
   ])
+  if (org.isParty) await audit(actor, 'party.view', { type: 'union_organization', id: org.id }, { after: { organization: org.name, page, status, count: rows.length } })
   return { org, status, total, page, pageSize: 20, rows }
 }
 
