@@ -1,0 +1,16 @@
+# Không đưa bí mật, dữ liệu, kết quả build/test vào ngữ cảnh build image
+.git
+.env
+.env.*
+!.env.example
+node_modules
+.next
+dist
+data
+coverage
+test-results
+playwright-report
+src/generated
+*.tsbuildinfo
+*.pem
+docs/inputs.md
