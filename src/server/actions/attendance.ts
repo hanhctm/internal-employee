@@ -18,6 +18,7 @@ import {
 import * as late from '@/server/services/late'
 import * as att from '@/server/services/attendance'
 import * as imp from '@/server/services/attendance-import'
+import * as li from '@/server/services/leave-import'
 import { runAction } from './_run'
 
 // ───── Giải trình ─────
@@ -103,6 +104,29 @@ export async function deleteLeaveAction(id: unknown) {
     await att.deleteLeave(actor, d)
     revalidatePath('/attendance/leaves')
     return null
+  }, { roles: ['HR'] })
+}
+
+export async function previewLeaveImportAction(fileId: unknown) {
+  return runAction(uuid, fileId, async (actor, id) => {
+    const p = await li.previewLeaveImport(actor, id)
+    return { rows: p.rows.map(({ row, code, fullName, detail, action, errors }) => ({ row, code, fullName, detail, action, errors })), total: p.total, creates: p.creates, skips: p.skips, errors: p.errors }
+  }, { roles: ['HR'] })
+}
+
+export async function importLeavesAction(fileId: unknown) {
+  return runAction(uuid, fileId, async (actor, id) => {
+    const r = await li.importLeaves(actor, id)
+    revalidatePath('/attendance/leaves')
+    revalidatePath('/attendance/late')
+    return {
+      total: r.total,
+      created: r.created,
+      skipped: r.skipped,
+      failed: r.failed,
+      errorFileId: r.errorFileId,
+      note: r.cancelled ? `${r.cancelled} lượt đi trễ trùng ngày nghỉ đã được hủy.` : undefined,
+    }
   }, { roles: ['HR'] })
 }
 

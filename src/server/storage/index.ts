@@ -8,13 +8,13 @@ import type { Readable } from 'node:stream'
  * để sau này đổi sang S3-compatible mà không sửa nghiệp vụ.
  */
 function root() {
-  return path.resolve(process.env.FILE_STORAGE_DIR || './data/files')
+  return path.resolve(/* turbopackIgnore: true */ process.env.FILE_STORAGE_DIR || './data/files')
 }
 
 /** Chặn path traversal: key chỉ gồm category/yyyy/mm/uuid.ext. */
 function resolveKey(key: string) {
   if (!/^[a-z-]+\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.[a-z0-9]{1,5}$/.test(key)) throw new Error(`Khóa file không hợp lệ: ${key}`)
-  const full = path.join(root(), key)
+  const full = path.join(/* turbopackIgnore: true */ root(), key)
   if (!full.startsWith(root() + path.sep)) throw new Error('Khóa file không hợp lệ')
   return full
 }

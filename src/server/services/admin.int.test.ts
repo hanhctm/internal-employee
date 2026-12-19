@@ -119,6 +119,11 @@ describe('dashboard HR/LEADER và digest', () => {
     const t = await db.overseasTrip.findFirstOrThrow({ where: { decisionNo: '188/QĐ-TCT' }, select: { id: true } })
     await db.tripMember.updateMany({ where: { tripId: t.id }, data: { reportFileId: null, reportSummary: null, reportSubmittedAt: null } })
     await db.overseasTrip.update({ where: { id: t.id }, data: { status: 'RETURNED' } })
+    // trips.int.test có thể đã thay hộ chiếu sắp hết hạn của nv13 bằng hộ chiếu mới → đưa hộ chiếu seed (còn 5 tháng) về làm hộ chiếu hiện tại
+    const nv13 = await employeeIdOf('nv13')
+    const seedPassport = await db.passport.findFirstOrThrow({ where: { employeeId: nv13, numberLast4: '4572' }, select: { id: true } })
+    await db.passport.updateMany({ where: { employeeId: nv13, isCurrent: true }, data: { isCurrent: false } })
+    await db.passport.update({ where: { id: seedPassport.id }, data: { isCurrent: true, expiresOn: new Date(`${addMonthsKey(todayKey(), 5)}T00:00:00Z`) } })
   })
 
   it('“Cần chú ý”: báo cáo công tác quá hạn, hộ chiếu; mục Đảng viên dự bị chỉ với party.view', async () => {

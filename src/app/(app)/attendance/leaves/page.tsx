@@ -1,7 +1,10 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { FileSpreadsheet } from 'lucide-react'
 import { requirePageActor } from '@/server/auth'
 import { listLeaves } from '@/server/services/attendance'
 import { PageHeader } from '@/components/layout/page-header'
+import { Button } from '@/components/ui/button'
 import { FilterBar, MonthFilter, SearchFilter } from '@/components/filter-form'
 import { Table, THead, TBody, TR, TH, TD, EmptyRow } from '@/components/ui/table'
 import { Pagination } from '@/components/ui/pagination'
@@ -20,7 +23,17 @@ export default async function LeavesPage({ searchParams }: { searchParams: Searc
   const data = await listLeaves(actor, { month, q: str(sp.q), page: pageOf(sp.page) })
   return (
     <div className="space-y-6">
-      <PageHeader title="Nghỉ có phép" description="Ngày nghỉ được loại trừ khi tính đi trễ." actions={<LeaveDialog />}>
+      <PageHeader title="Nghỉ có phép" description="Ngày nghỉ được loại trừ khi tính đi trễ." actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/attendance/leaves/import">
+                <FileSpreadsheet strokeWidth={1.75} /> Nhập từ Excel
+              </Link>
+            </Button>
+            <LeaveDialog />
+          </>
+        }
+      >
         <FilterBar>
           <MonthFilter value={month} />
           <SearchFilter placeholder="Tìm tên hoặc mã NV" />

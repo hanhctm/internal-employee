@@ -30,7 +30,7 @@ npm test             # Vitest — quy tắc nghiệp vụ trong src/server/rules
 npm run test:int     # Vitest — service + CSDL test (cổng 5433, docker-compose.test.yml), seed lại mỗi lần chạy
 ```
 
-E2E (8 luồng Tech Stack 10.2 + ma trận quyền + axe + tràn ngang) chạy trên ứng dụng thật:
+E2E (8 luồng Tech Stack 10.2 + ma trận quyền + axe + tràn ngang + nhập Excel đoàn thể/nghỉ phép) chạy trên ứng dụng thật:
 
 ```bash
 npm run db:reset                       # dừng worker trước; migrate + seed --test
@@ -40,6 +40,7 @@ npm run test:e2e -- --trace off        # tests/e2e — chỉ chạy lại sau kh
 ```
 
 Nếu máy đã có Chromium khác phiên bản Playwright: đặt `PW_CHROMIUM_PATH=/đường/dẫn/chrome`.
+Luồng nhập chấm công (test tích hợp Phase 6, E2E 02) cần hôm nay là ngày làm việc và tự bỏ qua vào Thứ 7/CN. Muốn chạy vào cuối tuần thì giả lập đồng hồ bằng `faketime` cho cả seed, web, worker và lệnh test, vd. `faketime -f '@2026-12-18 03:00:00' npm run test:int`.
 Đo hiệu năng PRD 9: `scripts/perf-attendance-import.ts`, `scripts/perf-seed.ts`, `scripts/perf-pages.ts` (xem `docs/qa-phase11.md`).
 
 ## Triển khai

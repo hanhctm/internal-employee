@@ -8,11 +8,11 @@ import { asUser, employeeIdOf, sql } from './helpers'
 const ALL = ['nv01', 'manager', 'hr', 'leader', 'admin'] as const
 type Who = (typeof ALL)[number]
 const ROUTES: Record<string, readonly Who[]> = {
-  '/dashboard': ALL, '/me/profile': ALL, '/me/attendance': ALL, '/me/makeup': ALL, '/me/makeup/new': ALL, '/me/trips': ALL, '/notifications': ALL, '/account': ALL,
+  '/dashboard': ALL, '/me/profile': ALL, '/me/attendance': ALL, '/me/makeup': ALL, '/me/makeup/new': ALL, '/me/trips': ALL, '/notifications': ALL, '/account': ALL, '/help': ALL,
   '/inbox': ['manager', 'hr', 'leader'], '/team/attendance': ['manager', 'hr', 'leader'], '/team/warnings': ['manager', 'hr', 'leader'], '/ratings': ['manager', 'hr', 'leader'],
   '/employees': ['manager', 'hr', 'leader'], '/employees/new': ['hr'], '/employees/import': ['hr'], '/profile-requests': ['hr'],
-  '/unions': ['hr', 'leader'], '/trips': ['hr', 'leader'], '/trips/new': ['hr'], '/awards': ['hr', 'leader'], '/awards/new': ['hr'], '/awards/eligibility': ['hr'],
-  '/attendance/imports': ['hr'], '/attendance/late': ['hr'], '/attendance/leaves': ['hr'], '/reports': ['hr', 'leader'],
+  '/unions': ['hr', 'leader'], '/unions/import': ['hr'], '/trips': ['hr', 'leader'], '/trips/new': ['hr'], '/awards': ['hr', 'leader'], '/awards/new': ['hr'], '/awards/eligibility': ['hr'],
+  '/attendance/imports': ['hr'], '/attendance/late': ['hr'], '/attendance/leaves': ['hr'], '/attendance/leaves/import': ['hr'], '/reports': ['hr', 'leader'],
   '/admin/org-units': ['admin', 'hr'], '/admin/users': ['admin', 'hr'], '/admin/shifts': ['admin'], '/admin/holidays': ['admin', 'hr'], '/admin/rules': ['admin'],
   '/admin/catalogs': ['admin'], '/admin/email-templates': ['admin'], '/admin/email-outbox': ['admin'], '/admin/audit-log': ['admin', 'hr'],
 }

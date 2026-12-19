@@ -20,7 +20,7 @@ export function canReadOrg(actor: Actor, org: { id: string; isParty: boolean }) 
   return base && (!org.isParty || hasPermission(actor, 'PARTY_VIEW'))
 }
 
-const auditType = (org: { isParty: boolean }) => (org.isParty ? 'employee_party' : 'employee')
+export const auditType = (org: { isParty: boolean }) => (org.isParty ? 'employee_party' : 'employee')
 
 async function loadOrg(id: string, tx: Tx = db): Promise<Org> {
   const org = await tx.unionOrganization.findUnique({ where: { id }, select: { id: true, code: true, name: true, isParty: true, genderRestriction: true, maxAgeYears: true, isActive: true } })
@@ -90,7 +90,7 @@ export async function addMembership(actor: Actor, input: MembershipInput) {
   })
 }
 
-async function upsertParty(tx: Tx, membershipId: string, p: NonNullable<MembershipInput['party']>) {
+export async function upsertParty(tx: Tx, membershipId: string, p: NonNullable<MembershipInput['party']>) {
   const data = { admittedOn: dbDate(p.admittedOn), officialOn: p.officialOn ? dbDate(p.officialOn) : null, ...(p.cardNo ? { cardNoEnc: encrypt(p.cardNo) } : {}) }
   await tx.partyMemberDetail.upsert({ where: { membershipId }, create: { membershipId, ...data }, update: data })
 }

@@ -122,8 +122,10 @@ async function sendReminders(period: { id: string; month: Date; dueOn: Date }, d
   return n
 }
 
-/** Job rating-reminders (ngày 3 và 5): nhắc người xếp loại chưa nộp của các kỳ đang mở. */
+/** Job rating-reminders (chạy mỗi sáng): vào các ngày nhắc trong Quy tắc (mặc định 3 và 5) nhắc người xếp loại chưa nộp của các kỳ đang mở. */
 export async function ratingReminders(today: DateKey = todayKey()) {
+  const { reminderDays } = (await getRulesAt(today)).rating
+  if (!reminderDays.includes(Number(today.slice(8, 10)))) return 0
   const periods = await db.ratingPeriod.findMany({ where: { status: 'OPEN' } })
   let n = 0
   for (const p of periods) n += await sendReminders(p, today)

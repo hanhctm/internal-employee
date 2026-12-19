@@ -41,8 +41,8 @@ test('HR ở 1280px', async ({ browser }) => {
   const problems: string[] = []
   for (const route of [
     '/dashboard', '/inbox', '/employees', `/employees/${id}`, `/employees/${id}?tab=identity`, `/employees/${id}?tab=unions`, `/employees/${id}?tab=attendance`, `/employees/${id}?tab=history`,
-    '/employees/new', '/employees/import', '/profile-requests', '/team/attendance', '/team/warnings', '/ratings', '/attendance/imports', '/attendance/late', '/attendance/leaves',
-    '/unions', '/trips', '/trips/new', '/awards', '/awards/new', '/awards/eligibility', '/reports', '/admin/org-units', '/admin/users', '/admin/holidays', '/admin/audit-log',
+    '/employees/new', '/employees/import', '/profile-requests', '/team/attendance', '/team/warnings', '/ratings', '/attendance/imports', '/attendance/late', '/attendance/leaves', '/attendance/leaves/import',
+    '/unions', '/unions/import', '/help', '/trips', '/trips/new', '/awards', '/awards/new', '/awards/eligibility', '/reports', '/admin/org-units', '/admin/users', '/admin/holidays', '/admin/audit-log',
   ])
     problems.push(...(await audit(u.page, route)))
   expect(problems).toEqual([])

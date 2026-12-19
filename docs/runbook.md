@@ -25,7 +25,7 @@ alias iec='docker compose --env-file .env.production -f docker-compose.prod.yml'
 2. **Tường lửa**: chỉ mở 80/443 từ mạng nội bộ; SSH chỉ từ máy quản trị.
 3. **DNS nội bộ**: tạo bản ghi, ví dụ `nhansu.donvi.vn` → IP máy chủ.
 4. **Chứng chỉ TLS** của đơn vị (hoặc CA nội bộ) cho tên miền trên: đặt `fullchain.pem` và `privkey.pem` vào thư mục `${TLS_CERT_DIR}` (mặc định `./certs`), `chmod 600 privkey.pem`. Sửa `server_name` trong `docker/nginx.conf` thành tên miền. Nếu dùng IPv6, thêm `listen [::]:80;` và `listen [::]:443 ssl;`.
-5. **Tài khoản SMTP** của đơn vị cho địa chỉ gửi (vd. `noreply@donvi.vn`): nhờ quản trị mail cấu hình SPF/DKIM cho tên miền gửi để mail không vào spam; ghi giới hạn gửi/phút của máy chủ mail vào `EMAIL_RATE_PER_MINUTE`.
+5. **Tài khoản SMTP** của đơn vị cho địa chỉ gửi (vd. `noreply@donvi.vn`): nhờ quản trị mail cấu hình SPF/DKIM cho tên miền gửi để mail không vào spam; ghi giới hạn gửi/phút của máy chủ mail vào `EMAIL_RATE_PER_MINUTE` (trần cứng; ADMIN chỉnh tốc độ thực tế ở Quản trị › Quy tắc nhưng không vượt trần này).
 6. **Máy build** cần truy cập `registry.npmjs.org`, `dl-cdn.alpinelinux.org`, `binaries.prisma.sh` và Docker Hub. Nếu máy chủ không ra Internet: build trên máy khác rồi chuyển image bằng `docker save | docker load` (mục 5.3).
 7. **Tạo `.env.production`** (quyền 600, không commit):
    ```bash
@@ -151,10 +151,10 @@ Trình tự:
 | Bước | Việc | Người làm |
 |---|---|---|
 | Staging | Triển khai như mục 3 trên máy staging với dữ liệu thật **đã che** CCCD/SĐT; HR nghiệm thu theo kịch bản `docs/qa-phase11.md` mục 2 | CNTT + HR |
-| Chuyển đổi dữ liệu | Nhân sự › Nhập từ Excel (file mẫu tải từ trang nhập) cho hồ sơ; Đoàn thể, Khen thưởng nhập theo từng trang; HR đối soát số lượng với file gốc | HR |
+| Chuyển đổi dữ liệu | Theo thứ tự: (1) hồ sơ — Nhân viên › Nhập từ Excel (`/employees/import`); (2) đoàn thể — Đoàn thể › Nhập từ Excel (`/unions/import`, cần quyền xem Đảng viên để nhập tổ chức Đảng); (3) khen thưởng — Thi đua khen thưởng › Nhập quyết định › chọn “Từ Excel” (`/awards/new?mode=import`); (4) nghỉ có phép nếu cần — Nghỉ có phép › Nhập từ Excel. Mỗi trang có file mẫu, xem trước lỗi theo dòng và file lỗi để sửa rồi nhập lại; nhập lại cùng file không tạo trùng. HR đối soát số lượng với file gốc (trang Đoàn thể, Báo cáo) | HR |
 | Thí điểm 1 tháng | 1–2 bộ phận; Quy tắc › Ngày bắt đầu tính đi trễ = ngày bắt đầu thí điểm; chạy song song cách làm cũ; ghi baseline thời gian chốt công + xếp loại | HR + bộ phận thí điểm |
-| Toàn đơn vị | Gửi mail kích hoạt theo đợt **tối đa 300 người/đợt** (mỗi đợt một file nhập có chọn “Gửi mail kích hoạt ngay”, hoặc Người dùng › Gửi lại kích hoạt); hàng đợi gửi 30 mail/phút → 300 mail ≈ 10 phút | HR + CNTT |
-| Hướng dẫn | Menu Trợ giúp (`/help`): 1 trang cho mỗi vai trò | HR |
+| Toàn đơn vị | Gửi mail kích hoạt theo đợt **tối đa 300 người/đợt** (mỗi đợt một file nhập có chọn “Gửi mail kích hoạt ngay”, hoặc Quản trị › Tài khoản › Gửi lại kích hoạt); hàng đợi gửi 30 mail/phút → 300 mail ≈ 10 phút | HR + CNTT |
+| Hướng dẫn | Menu avatar › Hướng dẫn sử dụng (`/help`): 1 trang cho mỗi vai trò, số liệu (hạn giải trình, ngưỡng cảnh báo, hạn xếp loại) tự theo Quy tắc đang áp dụng | HR |
 
 Checklist Phase 12 (MANUAL, ghi kết quả tại đây):
 - [ ] `https://<tên miền nội bộ>` mở được với chứng chỉ hợp lệ

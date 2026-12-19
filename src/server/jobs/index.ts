@@ -18,7 +18,7 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]
 export const CRONS: { name: QueueName; cron: string }[] = [
   { name: QUEUES.explanationSweep, cron: '0 * * * 1-6' },
   { name: QUEUES.openRatingPeriod, cron: '5 0 1 * *' },
-  { name: QUEUES.ratingReminders, cron: '0 8 3,5 * *' },
+  { name: QUEUES.ratingReminders, cron: '0 8 * * *' }, // ngày nhắc lấy từ Quy tắc (rating.reminderDays)
   { name: QUEUES.dailyAlerts, cron: '0 7 * * *' },
   { name: QUEUES.purge, cron: '30 2 * * *' },
 ]

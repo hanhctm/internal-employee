@@ -1,10 +1,10 @@
 import ExcelJS from 'exceljs'
 import { db } from '@/server/db'
 import { audit } from '@/server/audit'
-import { BusinessError, NotFoundError, assertRole, type Actor } from '@/server/actor'
+import { BusinessError, type Actor } from '@/server/actor'
 import { hmac } from '@/server/crypto'
-import * as storage from '@/server/storage'
 import { saveUpload } from '@/server/services/files'
+import { cellText, parseDateCell, loadImportFile as loadTemplateFile } from '@/server/excel/template-import'
 import { createUser } from '@/server/services/accounts'
 import { applyIdentity } from '@/server/services/identity'
 import { fieldErrorsOf } from '@/lib/schemas'
@@ -109,37 +109,6 @@ export async function buildEmployeeTemplate(): Promise<Buffer> {
 }
 
 // ───────────── Đọc + kiểm tra ─────────────
-
-function cellText(v: ExcelJS.CellValue): string {
-  if (v === null || v === undefined) return ''
-  if (v instanceof Date) return v.toISOString()
-  if (typeof v === 'object') {
-    if ('text' in v && typeof v.text === 'string') return v.text
-    if ('richText' in v) return v.richText.map((r) => r.text).join('')
-    if ('result' in v) return cellText(v.result as ExcelJS.CellValue)
-    if ('hyperlink' in v) return String((v as { hyperlink: string }).hyperlink).replace(/^mailto:/, '')
-  }
-  return String(v).trim()
-}
-
-/** Ngày từ ô Excel: Date (UTC 00:00) hoặc chuỗi dd/mm/yyyy, d/m/yyyy, yyyy-mm-dd. */
-export function parseDateCell(v: ExcelJS.CellValue): string | null | 'invalid' {
-  if (v === null || v === undefined || v === '') return null
-  if (v instanceof Date) {
-    if (Number.isNaN(v.getTime())) return 'invalid'
-    return `${v.getUTCFullYear()}-${String(v.getUTCMonth() + 1).padStart(2, '0')}-${String(v.getUTCDate()).padStart(2, '0')}`
-  }
-  const s = cellText(v)
-  if (!s) return null
-  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s)
-  let y: number, mo: number, d: number
-  if (m) [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])]
-  else if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
-  else return 'invalid'
-  const dt = new Date(Date.UTC(y, mo - 1, d))
-  if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d || y < 1900 || y > 2100) return 'invalid'
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-}
 
 const LABEL: Record<string, string> = Object.fromEntries(IMPORT_COLUMNS.map((c) => [c.key, c.header.replace(/ \(.*\)$/, '')]))
 LABEL.orgUnitId = 'Mã đơn vị'
@@ -308,13 +277,7 @@ async function parseAndValidate(buf: Buffer, mode: 'create' | 'upsert'): Promise
   })
 }
 
-async function loadImportFile(actor: Actor, fileId: string) {
-  assertRole(actor, 'HR')
-  const f = await db.file.findUnique({ where: { id: fileId } })
-  if (!f || f.category !== 'import' || f.uploadedBy !== actor.userId) throw new NotFoundError('Không tìm thấy file đã tải lên.')
-  if (!f.mimeType.includes('spreadsheet')) throw new BusinessError('Nhập hồ sơ chỉ nhận file .xlsx theo mẫu.')
-  return storage.getBuffer(f.storageKey)
-}
+const loadImportFile = (actor: Actor, fileId: string) => loadTemplateFile(actor, fileId, 'Nhập hồ sơ')
 
 function summarize(rows: Parsed[]): ImportRow[] {
   return rows.map((p) => ({

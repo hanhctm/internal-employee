@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { requirePageActor } from '@/server/auth'
-import { ForbiddenError } from '@/server/actor'
+import { ForbiddenError, hasRole } from '@/server/actor'
 import { unionOverview } from '@/server/services/memberships'
 import { PageHeader } from '@/components/layout/page-header'
+import { Button } from '@/components/ui/button'
+import { FileSpreadsheet } from 'lucide-react'
 import { Card, CardTitle, StatCard } from '@/components/ui/card'
 import { Table, THead, TBody, TR, TH, TD } from '@/components/ui/table'
 import { fmtDbDate } from '@/lib/time'
@@ -23,7 +25,19 @@ export default async function UnionsPage() {
   const { orgs, matrix, reminders } = data
   return (
     <div className="space-y-6">
-      <PageHeader title="Đoàn thể" description="Số thành viên đang sinh hoạt theo tổ chức và đơn vị." />
+      <PageHeader
+        title="Đoàn thể"
+        description="Số thành viên đang sinh hoạt theo tổ chức và đơn vị."
+        actions={
+          hasRole(actor, 'HR') ? (
+            <Button variant="outline" asChild>
+              <Link href="/unions/import">
+                <FileSpreadsheet strokeWidth={1.75} /> Nhập từ Excel
+              </Link>
+            </Button>
+          ) : null
+        }
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {orgs.map((o) => (
           <StatCard key={o.id} label={o.name} value={o.total} sub="thành viên đang sinh hoạt" href={`/unions/${o.code}`} />

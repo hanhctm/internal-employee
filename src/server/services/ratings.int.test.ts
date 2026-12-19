@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { BusinessError, ForbiddenError, loadActor, type Actor } from '@/server/actor'
 import { suggestGrade } from '@/server/rules/rating'
-import { applySuggestions, closePeriod, employeeRatings, openRatingPeriod, ratingBoard, recomputeSuggestions, reopenPeriod, setRating, submitRatings } from './ratings'
+import { applySuggestions, closePeriod, employeeRatings, openRatingPeriod, ratingBoard, ratingReminders, recomputeSuggestions, reopenPeriod, setRating, submitRatings } from './ratings'
 import { getRulesAt } from './rules'
 import { actorOf, employeeIdOf } from '@/test/actors'
 import { addMonthsKey, dbDate, eachDayKey, instantAt, isoWeekday, monthRange, todayKey, type DateKey } from '@/lib/time'
@@ -46,7 +46,8 @@ describe('mở kỳ (job open-rating-period)', () => {
     expect(p.status).toBe('OPEN')
     const rows = await db.monthlyRating.findMany({ where: { periodId: p.id }, select: { employeeId: true, raterEmployeeId: true } })
     const { to } = monthRange(openYm)
-    const active = await db.employee.count({ where: { status: 'ACTIVE', hireDate: { lte: dbDate(to) } } })
+    // Đếm theo lúc mở kỳ: file test khác có thể đã cho nhân viên nghỉ việc (employees.int) hoặc tạo nhân viên mới sau đó
+    const active = await db.employee.count({ where: { hireDate: { lte: dbDate(to) }, createdAt: { lte: p.createdAt }, OR: [{ status: 'ACTIVE' }, { leftOn: { gte: dbDate(today) } }] } })
     expect(rows.length).toBe(active - 1) // trừ LEADER (không có người xếp)
     expect(new Set(rows.map((r) => r.employeeId)).size).toBe(rows.length)
     expect(rows.some((r) => r.employeeId === leader.employeeId)).toBe(false)
@@ -153,5 +154,15 @@ describe('luồng đầy đủ: xếp → nộp → chốt → khóa → nhân v
     expect(await db.auditLog.count({ where: { action: 'rating.reopen', entityId: p.id } })).toBe(1)
     await closePeriod(hr, { month: flowYm, force: true, note: 'Chốt lại sau phúc khảo.' })
     expect((await employeeRatings(nv13)).find((x) => x.month === flowYm)?.grade).toBe('B')
+  })
+})
+
+describe('job rating-reminders theo Quy tắc', () => {
+  it('chỉ gửi nhắc vào ngày có trong rating.reminderDays (mặc định 3 và 5)', async () => {
+    const rules = await getRulesAt(today)
+    expect(rules.rating.reminderDays).toEqual([3, 5])
+    const before = await db.emailOutbox.count()
+    expect(await ratingReminders(`${today.slice(0, 7)}-04`)).toBe(0)
+    expect(await db.emailOutbox.count()).toBe(before)
   })
 })

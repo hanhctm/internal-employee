@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { uuid } from '@/lib/schemas'
 import { bulkMembersSchema, endMembershipSchema, membershipSchema, updateMembershipSchema } from '@/lib/schemas/employees'
 import * as m from '@/server/services/memberships'
+import * as mi from '@/server/services/membership-import'
 import { runAction } from './_run'
 
 const refresh = (employeeId?: string) => {
@@ -47,4 +48,22 @@ export async function bulkAddMembersAction(input: unknown) {
 
 export async function candidatesAction(orgId: unknown) {
   return runAction(uuid, orgId, (actor, id) => m.candidatesFor(actor, id), { roles: ['HR'] })
+}
+
+const toRows = (rows: mi.MembershipImportRow[]) => rows.map(({ row, code, fullName, org, action, errors }) => ({ row, code, fullName, detail: org, action, errors }))
+
+export async function previewMembershipImportAction(fileId: unknown) {
+  return runAction(uuid, fileId, async (actor, id) => {
+    const p = await mi.previewMembershipImport(actor, id)
+    return { rows: toRows(p.rows), total: p.total, creates: p.creates, skips: p.skips, errors: p.errors }
+  }, { roles: ['HR'] })
+}
+
+export async function importMembershipsAction(fileId: unknown) {
+  return runAction(uuid, fileId, async (actor, id) => {
+    const r = await mi.importMemberships(actor, id)
+    refresh()
+    revalidatePath('/employees', 'layout')
+    return { total: r.total, created: r.created, skipped: r.skipped, failed: r.failed, errorFileId: r.errorFileId }
+  }, { roles: ['HR'] })
 }
